@@ -5,6 +5,8 @@ app_description = "Scrum MAster"
 app_email = "octo@gmail.com"
 app_license = "agpl-3.0"
 
+after_migrate = ["scrum_master.setup.after_migrate"]
+
 # Apps
 # ------------------
 
@@ -247,3 +249,5 @@ app_license = "agpl-3.0"
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
 
+
+website_route_rules = [{'from_route': '/scrum/<path:app_path>', 'to_route': 'scrum'},]

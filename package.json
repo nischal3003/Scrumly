@@ -1,0 +1,15 @@
+{
+  "name": "scrum_master",
+  "version": "1.0.0",
+  "description": "Scrum MAster",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "postinstall": "cd scrum && yarn install",
+    "dev": "cd scrum && yarn dev",
+    "build": "cd scrum && yarn build"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
+}
