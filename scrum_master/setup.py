@@ -2,7 +2,17 @@ import frappe
 from frappe.permissions import add_permission, update_permission_property
 
 
+TASK_TYPES = ("Story", "Epic", "Feedback", "Enhancement", "Change Request", "Idea")
+
 TASK_CUSTOM_FIELDS = [
+	# Not part of standard ERPNext; the board uses it for the assignee.
+	{
+		"fieldname": "employee",
+		"label": "Employee",
+		"fieldtype": "Link",
+		"options": "Employee",
+		"insert_after": "completed_on",
+	},
 	{
 		"fieldname": "custom_sprint",
 		"label": "Sprint",
@@ -34,16 +44,26 @@ TASK_CUSTOM_FIELDS = [
 
 def after_migrate():
 	ensure_task_custom_fields()
+	ensure_task_types()
 	ensure_scrum_roles()
 	ensure_scrum_permissions()
 
 
 def ensure_task_custom_fields():
 	for spec in TASK_CUSTOM_FIELDS:
-		if frappe.db.exists("Custom Field", {"dt": "Task", "fieldname": spec["fieldname"]}):
+		# has_field also covers a field already built into this site's Task DocType.
+		if frappe.get_meta("Task").has_field(spec["fieldname"]):
 			continue
 		doc = frappe.get_doc({"doctype": "Custom Field", "dt": "Task", **spec})
 		doc.insert(ignore_permissions=True)
+	frappe.db.commit()
+
+
+def ensure_task_types():
+	"""Task.type is a link, so each type offered in the UI needs a record."""
+	for name in TASK_TYPES:
+		if not frappe.db.exists("Task Type", name):
+			frappe.get_doc({"doctype": "Task Type", "name": name}).insert(ignore_permissions=True)
 	frappe.db.commit()
 
 
