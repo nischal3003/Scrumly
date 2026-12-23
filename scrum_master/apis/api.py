@@ -1,12 +1,6 @@
 import frappe
 
 
-@frappe.whitelist(allow_guest=True)
-def hello():
-    frappe.db.commit()
-    return "PING PONG"
-
-
 @frappe.whitelist()
 def force_delete_task(name):
     """
@@ -62,6 +56,12 @@ def create_scrum_board(board_name, columns, project=None):
     `columns` is a list of dicts: [{column_id, label, color}, ...]
     """
     import json
+
+    if not frappe.has_permission("Scrum Board", "create"):
+        frappe.throw(
+            frappe._("Not permitted to create Scrum Board"),
+            frappe.PermissionError,
+        )
 
     if isinstance(columns, str):
         columns = json.loads(columns)
@@ -128,6 +128,12 @@ def update_scrum_board(name, board_name=None, project=None, columns=None):
     if not name:
         frappe.throw(frappe._("name is required"))
 
+    if not frappe.has_permission("Scrum Board", "write", doc=name):
+        frappe.throw(
+            frappe._("Not permitted to update Scrum Board"),
+            frappe.PermissionError,
+        )
+
     doc = frappe.get_doc("Scrum Board", name)
 
     new_name = (board_name or "").strip()
@@ -163,7 +169,7 @@ def delete_project(name):
     if not name:
         frappe.throw(frappe._("name is required"))
 
-    if not frappe.has_permission("Project", "delete"):
+    if not frappe.has_permission("Project", "delete", doc=name):
         frappe.throw(frappe._("Not permitted to delete Project"), frappe.PermissionError)
 
     # Tasks first (deepest-leaf first so NestedSet stays sane)
@@ -215,7 +221,7 @@ def delete_sprint(name):
     if not name:
         frappe.throw(frappe._("name is required"))
 
-    if not frappe.has_permission("Sprint", "delete"):
+    if not frappe.has_permission("Sprint", "delete", doc=name):
         frappe.throw(frappe._("Not permitted to delete Sprint"), frappe.PermissionError)
 
     frappe.db.set_value("Task", {"custom_sprint": name}, "custom_sprint", None)
@@ -230,12 +236,92 @@ def delete_scrum_board(name):
     if not name:
         frappe.throw(frappe._("name is required"))
 
-    if not frappe.has_permission("Scrum Board", "delete"):
+    if not frappe.has_permission("Scrum Board", "delete", doc=name):
         frappe.throw(frappe._("Not permitted to delete Scrum Board"), frappe.PermissionError)
 
-    frappe.db.set_value("Task", {"custom_board": name}, "custom_board", None)
-    frappe.db.set_value("Task", {"custom_board": name}, "custom_board_column", None)
+    frappe.db.set_value(
+        "Task", {"custom_board": name}, {"custom_board": None, "custom_board_column": None}
+    )
 
     frappe.delete_doc("Scrum Board", name, force=True)
     frappe.db.commit()
     return {"deleted": name}
+
+
+# Frappe lets only admins read Comment and Version directly, so these check
+# access to the Task itself instead.
+
+
+def _check_task_access(task):
+    if not frappe.has_permission("Task", "read", doc=task):
+        frappe.throw(frappe._("Not permitted to view this Task"), frappe.PermissionError)
+
+
+@frappe.whitelist()
+def get_comments(task):
+    _check_task_access(task)
+    return frappe.get_all(
+        "Comment",
+        filters={"reference_doctype": "Task", "reference_name": task, "comment_type": "Comment"},
+        fields=["name", "content", "owner", "creation"],
+        order_by="creation desc",
+    )
+
+
+@frappe.whitelist(methods=["POST"])
+def add_comment(task, content):
+    if not frappe.has_permission("Task", "write", doc=task):
+        frappe.throw(frappe._("Not permitted to comment on this Task"), frappe.PermissionError)
+    content = (content or "").strip()
+    if not content:
+        frappe.throw(frappe._("Comment cannot be empty"))
+    frappe.get_doc(
+        {
+            "doctype": "Comment",
+            "comment_type": "Comment",
+            "reference_doctype": "Task",
+            "reference_name": task,
+            "content": frappe.utils.escape_html(content),
+            "comment_email": frappe.session.user,
+            "comment_by": frappe.utils.get_fullname(frappe.session.user),
+        }
+    ).insert(ignore_permissions=True)
+
+
+@frappe.whitelist()
+def get_task_versions(limit=40):
+    """Change history, limited to Tasks the user can see."""
+    tasks = frappe.get_list("Task", pluck="name", limit_page_length=0)
+    if not tasks:
+        return []
+    return frappe.get_all(
+        "Version",
+        filters={"ref_doctype": "Task", "docname": ["in", tasks]},
+        fields=["name", "ref_doctype", "docname", "owner", "creation", "data"],
+        order_by="creation desc",
+        limit_page_length=min(frappe.utils.cint(limit) or 40, 200),
+    )
+
+
+@frappe.whitelist()
+def get_deletable_projects():
+    """Projects the user may delete: their own, or any for managers."""
+    return [
+        name
+        for name in frappe.get_list("Project", pluck="name", limit_page_length=0)
+        if frappe.has_permission("Project", "delete", doc=name)
+    ]
+
+
+@frappe.whitelist()
+def get_my_permissions():
+    """What the current user may do, so the UI can hide what they can't."""
+    return {
+        key: {ptype: bool(frappe.has_permission(doctype, ptype)) for ptype in ("create", "write", "delete")}
+        for key, doctype in (
+            ("project", "Project"),
+            ("task", "Task"),
+            ("sprint", "Sprint"),
+            ("board", "Scrum Board"),
+        )
+    }

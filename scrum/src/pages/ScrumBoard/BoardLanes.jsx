@@ -4,7 +4,7 @@ import { PriorityBadge } from "../../components/ui/Badge";
 import { STATUS_CONFIG } from "../../utils/constants";
 import { getDueDateState, dueLabel, DUE_TONES } from "../../utils/dueDate";
 
-export function BoardLanes({ tasks, projectsMap, onSelectTask, onStatusChange, customBoard, onMoveToColumn }) {
+export function BoardLanes({ tasks, projectsMap, onSelectTask, onStatusChange, customBoard, onMoveToColumn, onAddTask }) {
     const isCustom = !!customBoard;
 
     const lanes = isCustom
@@ -14,7 +14,7 @@ export function BoardLanes({ tasks, projectsMap, onSelectTask, onStatusChange, c
               color: c.color || "#cbd5e1",
           }))
         : Object.keys(STATUS_CONFIG)
-              .filter(k => k !== "Cancelled")
+              .filter(k => k !== "Cancelled" && (k !== "Overdue" || (tasks || []).some(t => t.status === "Overdue")))
               .map(s => ({
                   key: s,
                   label: STATUS_CONFIG[s]?.label || s,
@@ -40,6 +40,7 @@ export function BoardLanes({ tasks, projectsMap, onSelectTask, onStatusChange, c
 
     const handleDrop = (laneKey) => (taskName) => {
         if (!taskName) return;
+        if (!isCustom && laneKey === "Overdue") return; // set by the due date, not by hand
         if (isCustom && onMoveToColumn) onMoveToColumn(taskName, customBoard.name, laneKey);
         else if (!isCustom && onStatusChange) onStatusChange(taskName, laneKey);
     };
@@ -80,9 +81,14 @@ export function BoardLanes({ tasks, projectsMap, onSelectTask, onStatusChange, c
                                 {lane.label}
                             </span>
                         </div>
-                        <span className="bg-white border border-slate-200 px-2.5 py-0.5 rounded-lg text-xs font-black text-slate-500 tabular-nums">
-                            {tasksByLane[lane.key]?.length || 0}
-                        </span>
+                        <div className="flex items-center gap-2">
+                            <span className="bg-white border border-slate-200 px-2.5 py-0.5 rounded-lg text-xs font-black text-slate-500 tabular-nums">
+                                {tasksByLane[lane.key]?.length || 0}
+                            </span>
+                            {onAddTask && lane.key !== "Overdue" && (
+                                <button onClick={() => onAddTask(lane.key)} title={`Add task to ${lane.label}`} className="w-6 h-6 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-indigo-600 hover:border-indigo-300 cursor-pointer text-base leading-none">+</button>
+                            )}
+                        </div>
                     </div>
 
                     <div
@@ -102,6 +108,7 @@ export function BoardLanes({ tasks, projectsMap, onSelectTask, onStatusChange, c
                                 task={task}
                                 projectsMap={projectsMap}
                                 onSelectTask={onSelectTask}
+                                canDrag={!!onStatusChange}
                                 animationDelay={(sIdx * 0.1) + (tIdx * 0.05)}
                             />
                         ))}
@@ -127,6 +134,7 @@ export function BoardLanes({ tasks, projectsMap, onSelectTask, onStatusChange, c
                                 task={task}
                                 projectsMap={projectsMap}
                                 onSelectTask={onSelectTask}
+                                canDrag={!!onStatusChange}
                                 animationDelay={tIdx * 0.04}
                             />
                         ))}
@@ -137,13 +145,13 @@ export function BoardLanes({ tasks, projectsMap, onSelectTask, onStatusChange, c
     );
 }
 
-function BoardCard({ task, projectsMap, onSelectTask, animationDelay }) {
+function BoardCard({ task, projectsMap, onSelectTask, animationDelay, canDrag }) {
     const due = getDueDateState(task);
     const showDue = due.key === 'overdue' || due.key === 'due-today' || due.key === 'due-soon';
     const dueTone = DUE_TONES[due.key];
     return (
         <div
-            draggable={true}
+            draggable={canDrag}
             onDragStart={(e) => { e.dataTransfer.setData("taskName", task.name); e.dataTransfer.effectAllowed = "move"; }}
             onClick={() => onSelectTask(task)}
             className="board-card-animate bg-white p-4 rounded-2xl border border-slate-200 shadow-sm cursor-grab flex flex-col gap-3 relative transition-all duration-300 hover:shadow-xl hover:border-indigo-300 active:cursor-grabbing hover:-translate-y-1"

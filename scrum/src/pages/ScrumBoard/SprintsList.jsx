@@ -33,9 +33,12 @@ import { NewTaskRow } from "./NewTaskRow";
 import { ConfirmModal } from "../../components/ui/ConfirmModal";
 import { Modal } from "../../components/ui/Modal";
 import { useToast } from "../../components/ui/Toast";
+import { serverError } from "../../utils/serverError";
+import { usePermissions } from "../../utils/usePermissions";
 
 export function SprintsList({ selectedProject, tasks: propTasks = [], sprints: propSprints = [], onReloadSprints, onReloadTasks, onNewSprint, onNewTask, onStart, onComplete, onDeleteSprint, viewMode, setViewMode, onSelectTask }) {
     const toast = useToast();
+    const can = usePermissions();
     const [mounted, setMounted] = useState(false);
     useEffect(() => {
         const id = requestAnimationFrame(() => setMounted(true));
@@ -132,12 +135,13 @@ export function SprintsList({ selectedProject, tasks: propTasks = [], sprints: p
         const target = e.currentTarget;
         target.classList.remove("sprint-drop-active");
         const taskName = e.dataTransfer.getData("taskName");
-        if (!taskName) return;
+        if (!taskName || !can.task.write) return;
         try {
             await updateDoc('Task', taskName, { custom_sprint: sprintId || "" });
             if (reloadTasks) reloadTasks();
         } catch (err) {
             console.error("Failed to move task", err);
+            toast.error(serverError(err), { title: "Couldn't move task" });
         }
     };
 
@@ -301,10 +305,10 @@ export function SprintsList({ selectedProject, tasks: propTasks = [], sprints: p
                 {(viewMode === "sprints" || viewMode === "all") && (
                     <div className="space-y-6">
                         <div className="flex items-center justify-end mb-2">
-                            <button onClick={onNewSprint} className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-sm font-bold transition-all shadow-lg shadow-indigo-100 flex items-center gap-2">
+                            {can.sprint.create && <button onClick={onNewSprint} className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-sm font-bold transition-all shadow-lg shadow-indigo-100 flex items-center gap-2">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                                 Create Sprint
-                            </button>
+                            </button>}
                         </div>
 
                         {sprints && sprints.filter(s => s.status !== 'Completed').map((s, idx) => {
@@ -417,12 +421,12 @@ export function SprintsList({ selectedProject, tasks: propTasks = [], sprints: p
                                                         </div>
                                                     )}
                                                 </div>
-                                                {isActive ? (
+                                                {!can.sprint.write ? null : isActive ? (
                                                     <button onClick={(e) => { e.stopPropagation(); onComplete(s.name); }} className="bg-emerald-50 text-emerald-600 hover:bg-emerald-100 px-4 py-2 rounded-xl text-xs font-black transition-colors">Complete</button>
                                                 ) : (s.status === 'Planned' || s.status === 'Planning') && (
                                                     <button onClick={(e) => { e.stopPropagation(); onStart(s.name); }} className="bg-indigo-50 text-indigo-600 hover:bg-indigo-100 px-4 py-2 rounded-xl text-xs font-black transition-colors">Start</button>
                                                 )}
-                                                {onDeleteSprint && (
+                                                {onDeleteSprint && can.sprint.delete && (
                                                     <button
                                                         onClick={(e) => { e.stopPropagation(); onDeleteSprint(s.name, s.sprint_name || s.name); }}
                                                         title="Delete sprint"
@@ -461,7 +465,7 @@ export function SprintsList({ selectedProject, tasks: propTasks = [], sprints: p
                                                         )}
                                                     </React.Fragment>
                                                 ))}
-                                                <NewTaskRow onSave={(sub, type) => onNewTask(sub, type, s.name)} />
+                                                {can.task.create && <NewTaskRow onSave={(sub, type) => onNewTask(sub, type, s.name)} />}
                                             </div>
                                         )}
                                     </div>
@@ -489,10 +493,10 @@ export function SprintsList({ selectedProject, tasks: propTasks = [], sprints: p
                 {(viewMode === "backlog" || viewMode === "sprints" || viewMode === "all") && (
                     <div className="space-y-5 animate-pop-in" style={{ animationDelay: '400ms' }}>
                         <div className="flex justify-end">
-                            <button onClick={() => onNewTask()} style={{ animationDelay: '500ms' }} className="slide-in-right btn-ambient group bg-gradient-to-r from-indigo-700 to-purple-800 hover:from-indigo-800 hover:to-purple-900 text-white px-5 py-2.5 rounded-xl text-sm font-display font-semibold tracking-wide transition-all shadow-sm hover:-translate-y-0.5 active:translate-y-0 flex items-center gap-2">
+                            {can.task.create && <button onClick={() => onNewTask()} style={{ animationDelay: '500ms' }} className="slide-in-right btn-ambient group bg-gradient-to-r from-indigo-700 to-purple-800 hover:from-indigo-800 hover:to-purple-900 text-white px-5 py-2.5 rounded-xl text-sm font-display font-semibold tracking-wide transition-all shadow-sm hover:-translate-y-0.5 active:translate-y-0 flex items-center gap-2">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" className="transition-transform group-hover:rotate-90"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                                 Create Task
-                            </button>
+                            </button>}
                         </div>
 
                         {(() => {
@@ -560,7 +564,7 @@ export function SprintsList({ selectedProject, tasks: propTasks = [], sprints: p
                                                 </React.Fragment>
                                             ))}
                                             <div className="mt-2">
-                                                <NewTaskRow onSave={(sub, type) => onNewTask(sub, type, "")} />
+                                                {can.task.create && <NewTaskRow onSave={(sub, type) => onNewTask(sub, type, "")} />}
                                             </div>
                                         </div>
                                     )}
@@ -597,9 +601,9 @@ export function SprintsList({ selectedProject, tasks: propTasks = [], sprints: p
                                         {(s.start_date || s.end_date) && (
                                             <span className="hidden md:inline text-[11px] text-slate-400 tabular-nums whitespace-nowrap">{fmtShort(s.start_date)}{s.start_date && s.end_date ? ' – ' : ''}{fmtShort(s.end_date)}</span>
                                         )}
-                                        <span className="text-[11px] font-display font-semibold tabular-nums text-emerald-700 bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded-md whitespace-nowrap">{donePoints}/{totalPoints} pts</span>
+                                        <span className="text-[11px] font-display font-semibold tabular-nums text-emerald-700 bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded-md whitespace-nowrap">{donePoints}/{Math.max(Number(s.committed_points_snapshot) || 0, donePoints)} pts</span>
                                         <span className="hidden sm:inline text-[10px] font-display font-bold uppercase tracking-widest text-emerald-600">Done</span>
-                                        {onDeleteSprint && (
+                                        {onDeleteSprint && can.sprint.delete && (
                                             <button
                                                 onClick={(e) => { e.stopPropagation(); onDeleteSprint(s.name, s.sprint_name || s.name); }}
                                                 title="Delete sprint"
@@ -651,6 +655,7 @@ export function SprintsList({ selectedProject, tasks: propTasks = [], sprints: p
 }
 
 function TaskRow({ task, onSelect, onDelete, onAddSubtask, toggleExpand, isExpanded, style }) {
+    const can = usePermissions();
     const pStyle = getPriorityStyle(task.priority);
     const typeConfig = TASK_TYPE_CONFIG[task.type || 'Story'] || { icon: "📄", color: "#64748b" };
     const level = task.level || 0;
@@ -659,7 +664,7 @@ function TaskRow({ task, onSelect, onDelete, onAddSubtask, toggleExpand, isExpan
         <div className="flex flex-col relative">
             <div 
                 onClick={onSelect}
-                draggable={true}
+                draggable={can.task.write}
                 onDragStart={(e) => {
                     e.dataTransfer.setData("taskName", task.name);
                     e.dataTransfer.effectAllowed = "move";
@@ -698,12 +703,12 @@ function TaskRow({ task, onSelect, onDelete, onAddSubtask, toggleExpand, isExpan
 
                 {/* 3. Action Bar (Visible on Hover) */}
                 <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity bg-white/80 backdrop-blur-sm px-2 py-1 rounded-lg border border-slate-100 shadow-sm mr-2">
-                    <Tooltip text="Add Subtask">
+                    {can.task.create && <Tooltip text="Add Subtask">
                         <button onClick={(e) => { e.stopPropagation(); onAddSubtask(task.name, e); }} className="p-1 hover:bg-emerald-50 text-slate-400 hover:text-emerald-600 rounded transition-all outline-none border-none cursor-pointer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg></button>
-                    </Tooltip>
-                    <Tooltip text="Delete">
+                    </Tooltip>}
+                    {can.task.delete && <Tooltip text="Delete">
                         <button onClick={(e) => { e.stopPropagation(); onDelete(task.name, e); }} className="p-1 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded transition-all outline-none border-none cursor-pointer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></button>
-                    </Tooltip>
+                    </Tooltip>}
                 </div>
 
                 {/* 4. Badges & Assignee */}

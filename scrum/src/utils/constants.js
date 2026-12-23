@@ -1,8 +1,8 @@
 export const STATUS_CONFIG = {
-    "Backlog": { label: "Backlog", color: "#64748B", bg: "#F1F5F9", dot: "#94A3B8" },
     "Open": { label: "To Do", color: "#6366F1", bg: "#EEF2FF", dot: "#6366F1" },
     "Working": { label: "In Progress", color: "#4338CA", bg: "#EEF2FF", dot: "#6366F1" },
     "Pending Review": { label: "Review", color: "#7C3AED", bg: "#F5F3FF", dot: "#8B5CF6" },
+    "Overdue": { label: "Overdue", color: "#E11D48", bg: "#FFF1F2", dot: "#F43F5E" },
     "Completed": { label: "Completed", color: "#059669", bg: "#ECFDF5", dot: "#10B981" },
     "Cancelled": { label: "Cancelled", color: "#6B7280", bg: "#F3F4F6", dot: "#9CA3AF" },
 };

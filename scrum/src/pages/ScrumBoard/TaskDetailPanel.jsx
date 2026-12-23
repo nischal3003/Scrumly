@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { useFrappeUpdateDoc, useFrappeDeleteDoc, useFrappeGetDocList, useFrappeCreateDoc, useFrappeFileUpload, useFrappePostCall } from "frappe-react-sdk";
+import { useFrappeGetCall, useFrappeUpdateDoc, useFrappeDeleteDoc, useFrappeGetDocList, useFrappeCreateDoc, useFrappeFileUpload, useFrappePostCall } from "frappe-react-sdk";
 import { STATUS_CONFIG, PRIORITY_CONFIG, TASK_TYPE_CONFIG } from "../../utils/constants";
 import { Avatar } from "../../components/ui/Avatar";
 import { Badge, PriorityBadge } from "../../components/ui/Badge";
@@ -7,24 +7,24 @@ import { Tooltip } from "../../components/ui/Tooltip";
 import { NewTaskRow } from "./NewTaskRow";
 import { ConfirmModal } from "../../components/ui/ConfirmModal";
 import { useToast } from "../../components/ui/Toast";
+import { serverError } from "../../utils/serverError";
+import { usePermissions } from "../../utils/usePermissions";
 
 export function TaskDetailPanel({ task, projects, employees = [], onClose, onStatusChange, isUpdatingStatus, onTaskUpdated, onTaskDeleted, onOpenSubtask, hasChildren }) {
     const toast = useToast();
+    const can = usePermissions();
     const [activeTab, setActiveTab] = useState('Details');
     const [isAddingSubtask, setIsAddingSubtask] = useState(false);
     const [alertConfig, setAlertConfig] = useState(null);
 
     const { updateDoc, isLoading: isSaving } = useFrappeUpdateDoc();
     const { deleteDoc, isLoading: isDeleting } = useFrappeDeleteDoc();
-    const { createDoc: createComment, isLoading: isCommenting } = useFrappeCreateDoc();
+    const { call: addComment, loading: isCommenting } = useFrappePostCall('scrum_master.apis.api.add_comment');
     const { upload, isUploading, progress: uploadProgress } = useFrappeFileUpload();
     const { call: forceDeleteTask, loading: isForceDeleting } = useFrappePostCall('scrum_master.apis.api.force_delete_task');
 
-    const { data: comments = [], mutate: reloadComments } = useFrappeGetDocList('Comment', {
-        filters: [['reference_doctype', '=', 'Task'], ['reference_name', '=', task?.name], ['comment_type', '=', 'Comment']],
-        fields: ['name', 'content', 'owner', 'creation'],
-        orderBy: { field: 'creation', order: 'desc' }
-    });
+    const { data: commentData, mutate: reloadComments } = useFrappeGetCall('scrum_master.apis.api.get_comments', { task: task?.name });
+    const comments = commentData?.message || [];
 
     const { data: attachments = [], mutate: reloadAttachments } = useFrappeGetDocList('File', {
         filters: [['attached_to_doctype', '=', 'Task'], ['attached_to_name', '=', task?.name]],
@@ -107,6 +107,7 @@ export function TaskDetailPanel({ task, projects, employees = [], onClose, onSta
             onTaskUpdated && onTaskUpdated();
         } catch (err) {
             console.error(`Failed to update ${field}`, err);
+            toast.error(serverError(err), { title: "Couldn't save change" });
         }
     };
 
@@ -118,6 +119,7 @@ export function TaskDetailPanel({ task, projects, employees = [], onClose, onSta
             reloadAttachments();
         } catch (err) {
             console.error("Upload failed", err);
+            toast.error(serverError(err), { title: "Couldn't upload file" });
         }
     };
 
@@ -125,11 +127,12 @@ export function TaskDetailPanel({ task, projects, employees = [], onClose, onSta
         const trimmed = newComment.trim();
         if (!trimmed) return;
         try {
-            await createComment('Comment', { reference_doctype: 'Task', reference_name: task.name, content: trimmed, comment_type: 'Comment' });
+            await addComment({ task: task.name, content: trimmed });
             setNewComment('');
             reloadComments();
         } catch (err) {
             console.error("Failed to post comment", err);
+            toast.error(err?.message || "Please try again.", { title: "Couldn't post comment" });
         }
     };
 
@@ -153,6 +156,7 @@ export function TaskDetailPanel({ task, projects, employees = [], onClose, onSta
             reloadSubtasks();
         } catch (err) {
             console.error("Failed to create subtask", err);
+            toast.error(serverError(err), { title: "Couldn't create subtask" });
         }
     };
 
@@ -187,8 +191,8 @@ export function TaskDetailPanel({ task, projects, employees = [], onClose, onSta
                         />
                     ) : (
                         <h2
-                            onClick={() => setIsEditingSubject(true)}
-                            title="Click to edit"
+                            onClick={() => can.task.write && setIsEditingSubject(true)}
+                            title={can.task.write ? "Click to edit" : undefined}
                             className="font-display text-lg font-semibold m-0 tracking-tight overflow-hidden text-ellipsis whitespace-nowrap max-w-[480px] cursor-text px-2 py-1 rounded-lg hover:bg-white/10 transition-colors"
                         >
                             {task.subject}
@@ -202,20 +206,24 @@ export function TaskDetailPanel({ task, projects, employees = [], onClose, onSta
                         </div>
                         <span className="text-[11px] font-display font-semibold tabular-nums tracking-wide">{progressPct}%</span>
                     </div>
-                    <button
-                        onClick={() => onStatusChange(task.name, 'Completed')}
+                    {can.task.write && <button
+                        onClick={() => onStatusChange(task.name, task.status === 'Completed' ? 'Open' : 'Completed')}
                         disabled={isUpdatingStatus}
-                        className="bg-emerald-500 hover:bg-emerald-400 text-white border-none py-2 px-3.5 rounded-lg font-display font-semibold cursor-pointer flex items-center gap-1.5 text-xs uppercase tracking-wider transition-all shadow-md shadow-emerald-900/20 hover:shadow-lg hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-70"
+                        className={`${task.status === 'Completed' ? 'bg-white/10 hover:bg-white/20 border border-white/15' : 'bg-emerald-500 hover:bg-emerald-400 border-none shadow-emerald-900/20'} text-white py-2 px-3.5 rounded-lg font-display font-semibold cursor-pointer flex items-center gap-1.5 text-xs uppercase tracking-wider transition-all shadow-md hover:shadow-lg hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-70`}
                     >
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="20 6 9 17 4 12"/></svg>
-                        Done
-                    </button>
-                    <button
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                            {task.status === 'Completed'
+                                ? <><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></>
+                                : <polyline points="20 6 9 17 4 12"/>}
+                        </svg>
+                        {task.status === 'Completed' ? 'Reopen' : 'Done'}
+                    </button>}
+                    {can.task.delete && <button
                         onClick={() => setIsConfirmDeleteOpen(true)}
                         className="bg-white/10 hover:bg-rose-500 hover:border-rose-400 backdrop-blur-sm border border-white/15 text-white/90 hover:text-white w-9 h-9 rounded-lg flex items-center justify-center cursor-pointer transition-all active:scale-95"
                     >
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                    </button>
+                    </button>}
                     <button onClick={onClose} className="bg-white/10 hover:bg-white/20 backdrop-blur-sm border border-white/15 text-white w-9 h-9 rounded-lg flex items-center justify-center text-xl cursor-pointer transition-all">&times;</button>
                 </div>
             </div>
@@ -238,7 +246,7 @@ export function TaskDetailPanel({ task, projects, employees = [], onClose, onSta
                 
                 <div className="max-w-4xl mx-auto p-6 md:p-8">
                     {activeTab === 'Details' && (
-                        <div className="flex flex-col gap-8">
+                        <fieldset disabled={!can.task.write} className="flex flex-col gap-8 border-none p-0 m-0 min-w-0">
                             {/* Description */}
                             <div className="bg-white/80 backdrop-blur-sm p-6 rounded-3xl border border-slate-200/70 shadow-[0_4px_24px_-12px_rgba(15,23,42,0.08)]">
                                 <div className="flex items-center gap-2.5 mb-4">
@@ -428,7 +436,7 @@ export function TaskDetailPanel({ task, projects, employees = [], onClose, onSta
                                                 <a href={f.file_url} target="_blank" rel="noreferrer" className="flex-1 text-sm font-medium text-slate-700 hover:text-indigo-600 truncate">{f.file_name}</a>
                                                 <button
                                                     onClick={async () => {
-                                                        try { await deleteDoc('File', f.name); reloadAttachments(); } catch (err) { console.error("Failed to delete attachment", err); }
+                                                        try { await deleteDoc('File', f.name); reloadAttachments(); } catch (err) { console.error("Failed to delete attachment", err); toast.error(serverError(err), { title: "Couldn't remove attachment" }); }
                                                     }}
                                                     className="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-rose-600 transition-all p-1 rounded-md hover:bg-rose-50 border-none bg-transparent cursor-pointer"
                                                     title="Remove attachment"
@@ -440,13 +448,13 @@ export function TaskDetailPanel({ task, projects, employees = [], onClose, onSta
                                     </div>
                                 )}
 
-                                <label className={`block border-2 border-dashed rounded-2xl py-8 px-6 flex flex-col items-center justify-center text-sm font-medium cursor-pointer transition-all ${isUploading ? 'border-indigo-300/70 bg-indigo-50/40 text-indigo-600' : 'border-slate-300/70 hover:border-indigo-400 hover:bg-indigo-50/40 hover:text-indigo-600 text-slate-500 bg-slate-50/40'}`}>
+                                {can.task.write && <label className={`block border-2 border-dashed rounded-2xl py-8 px-6 flex flex-col items-center justify-center text-sm font-medium cursor-pointer transition-all ${isUploading ? 'border-indigo-300/70 bg-indigo-50/40 text-indigo-600' : 'border-slate-300/70 hover:border-indigo-400 hover:bg-indigo-50/40 hover:text-indigo-600 text-slate-500 bg-slate-50/40'}`}>
                                     <input type="file" className="hidden" onChange={handleFileUpload} disabled={isUploading} />
                                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="mb-2 opacity-70"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
                                     <span className="font-display font-semibold">{isUploading ? `Uploading... ${uploadProgress || 0}%` : "Drop files or click to upload"}</span>
-                                </label>
+                                </label>}
                             </div>
-                        </div>
+                        </fieldset>
                     )}
 
                     {activeTab === 'Subitems' && (
@@ -458,7 +466,7 @@ export function TaskDetailPanel({ task, projects, employees = [], onClose, onSta
                                     </div>
                                     <h3 className="font-display font-semibold text-slate-800 text-base tracking-tight">Child Tasks</h3>
                                 </div>
-                                <button
+                                {can.task.create && <button
                                     onClick={() => setIsAddingSubtask(!isAddingSubtask)}
                                     className={`group text-white border-none px-4 py-2 rounded-xl text-sm font-display font-semibold tracking-wide cursor-pointer transition-all flex items-center gap-2 ${isAddingSubtask ? 'bg-slate-400 hover:bg-slate-500 shadow-sm' : 'bg-gradient-to-r from-indigo-700 to-purple-800 hover:from-indigo-800 hover:to-purple-900 shadow-sm hover:-translate-y-0.5 active:translate-y-0'}`}
                                 >
@@ -468,7 +476,7 @@ export function TaskDetailPanel({ task, projects, employees = [], onClose, onSta
                                             Add Subtask
                                         </>
                                     )}
-                                </button>
+                                </button>}
                             </div>
 
                             {isAddingSubtask && (
@@ -523,10 +531,10 @@ export function TaskDetailPanel({ task, projects, employees = [], onClose, onSta
                             <div className="flex-1 overflow-y-auto flex flex-col gap-4 mb-4 custom-scrollbar pr-2">
                                 {comments.map(c => (
                                     <div key={c.name} className="flex gap-3">
-                                        <Avatar name={c.owner} size={32} />
+                                        <Avatar name={employees.find(e => e.name === c.owner)?.employee_name || c.owner} size={32} />
                                         <div className="flex-1 bg-slate-50/70 p-4 rounded-2xl rounded-tl-md border border-slate-100/80">
                                             <div className="flex justify-between items-center mb-2">
-                                                <span className="text-sm font-display font-semibold text-slate-800">{c.owner}</span>
+                                                <span className="text-sm font-display font-semibold text-slate-800">{employees.find(e => e.name === c.owner)?.employee_name || c.owner}</span>
                                                 <span className="text-[11px] text-slate-400 font-display font-semibold uppercase tracking-wider tabular-nums">{new Date(c.creation).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</span>
                                             </div>
                                             <div className="text-sm text-slate-700 leading-relaxed" dangerouslySetInnerHTML={{ __html: c.content }} />
@@ -543,7 +551,7 @@ export function TaskDetailPanel({ task, projects, employees = [], onClose, onSta
                                     </div>
                                 )}
                             </div>
-                            <div className="pt-3 shrink-0">
+                            {can.task.write && <div className="pt-3 shrink-0">
                                 <div className="flex gap-2 bg-slate-50/60 border border-slate-200/70 p-1.5 rounded-2xl focus-within:border-indigo-300 focus-within:ring-2 focus-within:ring-indigo-100 focus-within:bg-white transition-all">
                                     <input
                                         type="text"
@@ -561,7 +569,7 @@ export function TaskDetailPanel({ task, projects, employees = [], onClose, onSta
                                         {isCommenting ? "Sending..." : "Send"}
                                     </button>
                                 </div>
-                            </div>
+                            </div>}
                         </div>
                     )}
                 </div>

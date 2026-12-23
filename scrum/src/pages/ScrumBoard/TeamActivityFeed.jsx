@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { useFrappeGetDocList } from "frappe-react-sdk";
+import { useFrappeGetCall } from "frappe-react-sdk";
 import { Avatar } from "../../components/ui/Avatar";
 import { STATUS_CONFIG, TASK_TYPE_CONFIG } from "../../utils/constants";
 
@@ -92,12 +92,8 @@ function describeChange([field, oldVal, newVal], currentUser, employees) {
 export function TeamActivityFeed({ tasks = [], employees = [], currentUser, onItemClick, limit = 8, scope }) {
     // Fetch a generous buffer of Version records so we have enough material to fill `limit` events
     // (each Version save can produce 1–N field-change events).
-    const { data: versions = [], isLoading, error } = useFrappeGetDocList('Version', {
-        fields: ['name', 'ref_doctype', 'docname', 'owner', 'creation', 'data'],
-        filters: [['ref_doctype', '=', 'Task']],
-        limit: Math.max(limit * 4, 40),
-        orderBy: { field: 'creation', order: 'desc' },
-    });
+    const { data: versionData, isLoading, error } = useFrappeGetCall('scrum_master.apis.api.get_task_versions', { limit: Math.max(limit * 4, 40) });
+    const versions = useMemo(() => versionData?.message || [], [versionData]);
 
     const tasksMap = useMemo(() => {
         const m = {};
@@ -187,7 +183,7 @@ export function TeamActivityFeed({ tasks = [], employees = [], currentUser, onIt
     if (error && visibleEvents.length === 0) {
         return (
             <div className="rounded-lg bg-amber-50 border border-amber-200/70 px-3 py-2.5">
-                <p className="text-xs text-amber-800 m-0">Couldn't load change history. You may not have permission to read the <code className="font-mono text-[11px] bg-amber-100 px-1 rounded">Version</code> doctype.</p>
+                <p className="text-xs text-amber-800 m-0">Couldn't load change history.</p>
             </div>
         );
     }

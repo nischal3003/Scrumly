@@ -5,12 +5,13 @@ app_description = "Scrum MAster"
 app_email = "octo@gmail.com"
 app_license = "agpl-3.0"
 
+after_install = "scrum_master.setup.after_migrate"
 after_migrate = ["scrum_master.setup.after_migrate"]
 
 # Apps
 # ------------------
 
-# required_apps = []
+required_apps = ["erpnext"]
 
 # Each item in the list will be shown as an app in the apps page
 # add_to_apps_screen = [
@@ -117,15 +118,23 @@ after_migrate = ["scrum_master.setup.after_migrate"]
 
 # Permissions
 # -----------
-# Permissions evaluated in scripted ways
+# Row-level visibility: users only see records tied to projects they're a
+# member of (via Project User), assigned to them (via _assign), or that they
+# own. System Manager / Projects Manager bypass.
 
-# permission_query_conditions = {
-# 	"Event": "frappe.desk.doctype.event.event.get_permission_query_conditions",
-# }
-#
-# has_permission = {
-# 	"Event": "frappe.desk.doctype.event.event.has_permission",
-# }
+permission_query_conditions = {
+	"Project": "scrum_master.permissions.project_query",
+	"Sprint": "scrum_master.permissions.sprint_query",
+	"Scrum Board": "scrum_master.permissions.scrum_board_query",
+	"Task": "scrum_master.permissions.task_query",
+}
+
+has_permission = {
+	"Project": "scrum_master.permissions.project_has_permission",
+	"Sprint": "scrum_master.permissions.sprint_has_permission",
+	"Scrum Board": "scrum_master.permissions.scrum_board_has_permission",
+	"Task": "scrum_master.permissions.task_has_permission",
+}
 
 # DocType Class
 # ---------------
@@ -138,6 +147,10 @@ after_migrate = ["scrum_master.setup.after_migrate"]
 # Document Events
 # ---------------
 # Hook on document methods and events
+
+doc_events = {
+	"Task": {"validate": "scrum_master.task_rules.validate_sprint_project"},
+}
 
 # doc_events = {
 # 	"*": {

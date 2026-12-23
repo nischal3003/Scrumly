@@ -137,7 +137,7 @@ export function Dashboard({ tasks = [], sprints = [], employees = [], selectedPr
 
     const handleStatClick = (filter) => {
         if (setSearch) setSearch(filter);
-        if (setViewMode) setViewMode('backlog');
+        if (setViewMode) setViewMode('all');
     };
 
     return (
@@ -261,7 +261,7 @@ export function Dashboard({ tasks = [], sprints = [], employees = [], selectedPr
                                 : (stats.dueToday > 0 ? `${stats.dueToday} due today` : 'within 3 days')
                         }
                         tone={stats.overdue > 0 ? "rose" : "amber"}
-                        onClick={() => handleStatClick('overdue')}
+                        onClick={() => handleStatClick(stats.overdue > 0 ? 'overdue' : 'due-soon')}
                         icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>}
                     />
                     <StatCard
@@ -414,9 +414,10 @@ function HeroStat({ label, value, tone = "default", compact = false }) {
 
 function RingProgress({ value, mounted, size = 160 }) {
     const gradId = React.useId();
-    const r = size * 0.35, c = 2 * Math.PI * r;
-    const offset = c - (c * (value || 0)) / 100;
     const stroke = size < 140 ? 9 : 10;
+    // Use nearly the whole box so "100%" fits inside the ring.
+    const r = (size - stroke) / 2 - 2, c = 2 * Math.PI * r;
+    const offset = c - (c * (value || 0)) / 100;
     return (
         <div className="relative" style={{ width: size, height: size }}>
             <svg viewBox={`0 0 ${size} ${size}`} className="w-full h-full -rotate-90">
@@ -441,7 +442,7 @@ function RingProgress({ value, mounted, size = 160 }) {
                 </defs>
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <div className={`${size < 140 ? 'text-3xl' : 'text-4xl'} font-semibold tracking-tight tabular-nums`}>{value}%</div>
+                <div className={`${size < 140 ? 'text-2xl' : 'text-3xl'} font-semibold tracking-tight tabular-nums`}>{value}%</div>
                 <div className="text-[10px] font-semibold uppercase tracking-widest text-white/60 mt-1">Complete</div>
             </div>
         </div>
@@ -577,23 +578,23 @@ function VelocityHistory({ sprints = [], activeSprints = [], tasks = [], mounted
         const total = sTasks.reduce((acc, t) => acc + (Number(t.task_weight) || 0), 0);
         return { ...s, _isActive: true, _planned: total, _completed: burned };
     });
-    const items = [...sprints, ...activeItems];
+    const pastItems = sprints.map(s => {
+        const done = tasks.filter(t => t.custom_sprint === s.name && t.status === 'Completed')
+            .reduce((acc, t) => acc + (Number(t.task_weight) || 0), 0);
+        return { ...s, _completed: done, _planned: Math.max(Number(s.committed_points_snapshot) || 0, done) };
+    });
+    const items = [...pastItems, ...activeItems];
     if (items.length === 0) {
         return <p className="text-sm text-slate-400 m-0">Complete a sprint to start tracking velocity.</p>;
     }
-    const max = Math.max(
-        ...items.map(s => s._isActive
-            ? s._planned
-            : (Number(s.committed_points_snapshot) || Number(s.capacity_points) || 0)),
-        1
-    );
+    const max = Math.max(...items.map(s => s._planned), 1);
 
     return (
         <div className="flex items-end gap-3 h-[140px] pt-2">
             {items.map((s) => {
                 const isActive = s._isActive;
-                const planned = isActive ? s._planned : (Number(s.committed_points_snapshot) || Number(s.capacity_points) || 0);
-                const completed = isActive ? s._completed : planned;
+                const planned = s._planned;
+                const completed = s._completed;
                 const plannedH = (planned / max) * 100;
                 const completedH = (completed / max) * 100;
                 return (

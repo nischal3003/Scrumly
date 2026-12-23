@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from "react";
-import { useFrappeGetDocList, useFrappeUpdateDoc, useFrappeAuth, useFrappeDeleteDoc, useFrappePostCall, useFrappeCreateDoc } from "frappe-react-sdk";
+import { useFrappeGetDocList, useFrappeGetCall, useFrappeUpdateDoc, useFrappeAuth, useFrappeDeleteDoc, useFrappePostCall, useFrappeCreateDoc } from "frappe-react-sdk";
 import { PROJECT_COLORS, STATUS_CONFIG, TASK_TYPE_CONFIG } from "../../utils/constants";
 
 import { BoardLanes } from "./BoardLanes";
@@ -16,7 +16,16 @@ import { Modal } from "../../components/ui/Modal";
 import { Dashboard } from "./Dashboard";
 import { Profile } from "./Profile";
 import { useToast } from "../../components/ui/Toast";
+import { serverError } from "../../utils/serverError";
+import { matchesSearch } from "../../utils/taskSearch";
+import { localDate } from "../../utils/localDate";
+import { usePermissions } from "../../utils/usePermissions";
+import { StartSprintModal } from "./StartSprintModal";
 import { NotificationBell } from "../../components/ui/NotificationBell";
+
+const TASK_LIMIT = 10000;
+const PROJECT_LIMIT = 1000;
+const SPRINT_LIMIT = 1000;
 
 const SidebarIcon = ({ icon, tooltip, onClick, active }) => (
     <Tooltip text={tooltip} position="right">
@@ -38,6 +47,7 @@ const SidebarIcon = ({ icon, tooltip, onClick, active }) => (
 export default function ScrumBoard() {
     const { currentUser, logout } = useFrappeAuth();
     const toast = useToast();
+    const can = usePermissions();
     const [selectedProject, setSelectedProject] = useState("all");
     const [selectedSprint, setSelectedSprint] = useState("active");
     const [openTaskIds, setOpenTaskIds] = useState([]);
@@ -48,6 +58,8 @@ export default function ScrumBoard() {
     const [isNewProjectOpen, setIsNewProjectOpen] = useState(false);
     const [confirmConfig, setConfirmConfig] = useState(null);
     const [isNewTaskOpen, setIsNewTaskOpen] = useState(false);
+    const [newTaskLane, setNewTaskLane] = useState(null); // set when adding from a board column
+    const [startingSprint, setStartingSprint] = useState(null);
     const [favouriteProjects, setFavouriteProjects] = useState(() => {
         try { return JSON.parse(localStorage.getItem('scrum_favs')) || []; } catch { return []; }
     });
@@ -64,12 +76,14 @@ export default function ScrumBoard() {
         localStorage.setItem('scrum_sidebar_collapsed', JSON.stringify(sidebarCollapsed));
     }, [sidebarCollapsed]);
 
-    const { data: frappeProjects = [], mutate: reloadProjects } = useFrappeGetDocList('Project', { fields: ['name', 'project_name', 'status'], limit: 100 });
+    const { data: frappeProjects = [], mutate: reloadProjects } = useFrappeGetDocList('Project', { fields: ['name', 'project_name', 'status'], limit: PROJECT_LIMIT });
+    const { data: deletableData, mutate: reloadDeletable } = useFrappeGetCall('scrum_master.apis.api.get_deletable_projects');
+    const deletableProjects = deletableData?.message || [];
     const { data: frappeCompanies = [] } = useFrappeGetDocList('Company', { fields: ['name', 'company_name'], limit: 10 });
     const { data: frappeSprints = [], mutate: reloadSprints } = useFrappeGetDocList('Sprint', {
-        fields: ['name', 'sprint_name', 'status', 'project', 'start_date', 'end_date', 'capacity_points', 'goal'],
+        fields: ['name', 'sprint_name', 'status', 'project', 'start_date', 'end_date', 'capacity_points', 'committed_points_snapshot', 'goal'],
         filters: selectedProject !== "all" ? [['project', '=', selectedProject]] : [],
-        limit: 100,
+        limit: SPRINT_LIMIT,
         orderBy: { field: 'creation', order: 'desc' }
     });
     const { data: employeeData = [] } = useFrappeGetDocList('Employee', { fields: ['name', 'employee_name'], limit: 1000 });
@@ -83,7 +97,7 @@ export default function ScrumBoard() {
 
     const { data: frappeTasks = [], mutate: reloadTasks } = useFrappeGetDocList('Task', {
         fields: ['name', 'subject', 'project', 'status', 'priority', 'task_weight', 'owner', 'modified_by', 'exp_start_date', 'exp_end_date', 'parent_task', 'description', '_user_tags', 'custom_sprint', 'custom_board', 'custom_board_column', 'employee', 'type', 'is_group', 'modified', 'creation'],
-        limit: 1000
+        limit: TASK_LIMIT
     });
 
     const { data: scrumBoards = [], mutate: reloadBoards } = useFrappeGetDocList('Scrum Board', {
@@ -91,6 +105,11 @@ export default function ScrumBoard() {
         limit: 200,
         orderBy: { field: 'modified', order: 'desc' }
     });
+    const listIsFull = frappeTasks?.length >= TASK_LIMIT || frappeProjects?.length >= PROJECT_LIMIT || frappeSprints?.length >= SPRINT_LIMIT;
+    useEffect(() => {
+        if (listIsFull) toast.warn("There is too much data to load at once, so some items are not shown.");
+    }, [listIsFull]);
+
     const [isNewBoardOpen, setIsNewBoardOpen] = useState(false);
     const [editBoardDoc, setEditBoardDoc] = useState(null);
     const [confirmDeleteBoard, setConfirmDeleteBoard] = useState(null);
@@ -120,6 +139,7 @@ export default function ScrumBoard() {
             reloadTasks();
         } catch (err) {
             console.error("Failed to move task to column", err);
+            toast.error(serverError(err), { title: "Couldn't move task" });
         }
     };
 
@@ -150,7 +170,8 @@ export default function ScrumBoard() {
         }
 
         try {
-            let targetProject = selectedProject === "all" ? (frappeProjects?.[0]?.name || "") : selectedProject;
+            const sprintProject = (frappeSprints || []).find(s => s.name === sprintId)?.project;
+            let targetProject = sprintProject || (selectedProject === "all" ? (frappeProjects?.[0]?.name || "") : selectedProject);
             if (!targetProject) {
                 toast.warn("Please select or create a project first.");
                 return;
@@ -171,10 +192,8 @@ export default function ScrumBoard() {
                 docData.parent_task = parentTaskId;
                 const parent = (frappeTasks || []).find(t => t.name === parentTaskId);
                 if (parent?.project) docData.project = parent.project;
-                console.log("[handleNewTask] Promoting parent to group:", parentTaskId);
                 try {
                     await updateDoc('Task', parentTaskId, { is_group: 1 });
-                    console.log("[handleNewTask] Parent promoted OK");
                 } catch (e) {
                     console.error("[handleNewTask] FAILED to promote parent:", e);
                     toast.error(extractServerError(e), { title: "Couldn't mark parent as group" });
@@ -182,9 +201,7 @@ export default function ScrumBoard() {
                 }
             }
 
-            console.log("[handleNewTask] Creating task with:", docData);
             await createTask('Task', docData);
-            console.log("[handleNewTask] Task created OK");
             reloadTasks();
         } catch (err) {
             console.error("[handleNewTask] Task Creation Error:", err);
@@ -208,11 +225,16 @@ export default function ScrumBoard() {
         return msg;
     };
 
-    const handleStartSprint = async (sprintId, data) => {
+    const handleStartSprint = (sprintId) => {
+        setStartingSprint((frappeSprints || []).find(s => s.name === sprintId) || null);
+    };
+
+    const startSprint = async (data) => {
         try {
-            await updateDoc('Sprint', sprintId, { status: 'Active', ...data });
+            await updateDoc('Sprint', startingSprint.name, { status: 'Active', ...data });
+            setStartingSprint(null);
             reloadSprints(); reloadTasks(); setViewMode("board");
-        } catch (err) { toast.error(err?.message || "Please try again.", { title: "Couldn't start sprint" }); }
+        } catch (err) { toast.error(extractServerError(err), { title: "Couldn't start sprint" }); }
     };
 
     const handleCompleteSprint = (sprintId) => {
@@ -220,8 +242,13 @@ export default function ScrumBoard() {
             title: "Complete Sprint",
             message: "Move unfinished tasks back to backlog?",
             onConfirm: async () => {
-                await updateDoc('Sprint', sprintId, { status: 'Completed' });
-                reloadSprints(); reloadTasks(); setConfirmConfig(null);
+                try {
+                    await updateDoc('Sprint', sprintId, { status: 'Completed' });
+                    reloadSprints(); reloadTasks();
+                } catch (err) {
+                    toast.error(extractServerError(err), { title: "Couldn't complete sprint" });
+                }
+                setConfirmConfig(null);
             },
             onCancel: () => setConfirmConfig(null)
         });
@@ -289,10 +316,9 @@ export default function ScrumBoard() {
     }, [frappeProjects]);
 
     const sprintListTasks = useMemo(() => {
-        const q = (search || "").toLowerCase();
         return (frappeTasks || []).filter(t => {
             const matchProject = selectedProject === "all" || t.project === selectedProject;
-            const matchSearch = !q || (t.subject || "").toLowerCase().includes(q) || (t.name || "").toLowerCase().includes(q);
+            const matchSearch = matchesSearch(t, search);
             return matchProject && matchSearch;
         });
     }, [frappeTasks, selectedProject, search]);
@@ -302,7 +328,7 @@ export default function ScrumBoard() {
         const activeSprintNames = activeSprints.map(s => s.name);
         return (frappeTasks || []).filter(t => {
             const matchProject = selectedProject === "all" || t.project === selectedProject;
-            const matchSearch = (t.subject || "").toLowerCase().includes(search.toLowerCase());
+            const matchSearch = matchesSearch(t, search);
             let matchSprint = true;
             if (viewMode === "board") {
                 if (selectedSprint === "active") matchSprint = activeSprintNames.includes(t.custom_sprint);
@@ -343,11 +369,11 @@ export default function ScrumBoard() {
                 </div>
 
                 <div className="mt-auto flex flex-col items-center gap-3">
-                    <Tooltip text="New Task" position="right">
+                    {can.task.create && <Tooltip text="New Task" position="right">
                         <button onClick={() => setIsNewTaskOpen(true)} className="w-10 h-10 rounded-xl bg-slate-800/60 hover:bg-slate-700 text-slate-400 hover:text-white border-none cursor-pointer transition-all flex items-center justify-center">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                         </button>
-                    </Tooltip>
+                    </Tooltip>}
                 </div>
             </div>
 
@@ -357,11 +383,11 @@ export default function ScrumBoard() {
                         <h2 className="font-display text-base font-semibold text-white tracking-tight leading-none m-0">Workspaces</h2>
                         <span className="text-[10px] font-display font-semibold uppercase tracking-widest text-slate-500 mt-2 block">{(frappeProjects || []).length} project{(frappeProjects || []).length === 1 ? '' : 's'}</span>
                     </div>
-                    <Tooltip text="New project" position="bottom">
+                    {can.project.create && <Tooltip text="New project" position="bottom">
                         <button onClick={() => setIsNewProjectOpen(true)} className="w-8 h-8 rounded-lg bg-slate-800/70 hover:bg-gradient-to-br hover:from-indigo-600 hover:to-purple-700 text-slate-300 hover:text-white border border-slate-700/70 hover:border-transparent cursor-pointer transition-all flex items-center justify-center outline-none">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                         </button>
-                    </Tooltip>
+                    </Tooltip>}
                 </div>
 
                 <div className="px-3 mb-2">
@@ -436,16 +462,18 @@ export default function ScrumBoard() {
                                         >
                                             <svg width="12" height="12" viewBox="0 0 24 24" fill={isFav ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
                                         </button>
-                                        <button
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                handleDeleteProject(p.name, p.project_name || p.name);
-                                            }}
-                                            title="Delete project"
-                                            className="w-6 h-6 flex items-center justify-center rounded-md bg-transparent border-none cursor-pointer opacity-0 group-hover/item:opacity-100 text-slate-500 hover:text-rose-400 transition-all"
-                                        >
-                                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                                        </button>
+                                        {deletableProjects.includes(p.name) && (
+                                            <button
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    handleDeleteProject(p.name, p.project_name || p.name);
+                                                }}
+                                                title="Delete project"
+                                                className="w-6 h-6 flex items-center justify-center rounded-md bg-transparent border-none cursor-pointer opacity-0 group-hover/item:opacity-100 text-slate-500 hover:text-rose-400 transition-all"
+                                            >
+                                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                                            </button>
+                                        )}
                                     </div>
                                 </div>
                             );
@@ -482,7 +510,7 @@ export default function ScrumBoard() {
                                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth="2"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 12l9 4 9-4"/><path d="M3 17l9 4 9-4"/></svg>
                                         </div>
                                         <p className="text-xs text-slate-400 mb-3 m-0">No projects yet</p>
-                                        <button onClick={() => setIsNewProjectOpen(true)} className="text-xs font-display font-semibold text-indigo-400 hover:text-indigo-300 bg-transparent border-none cursor-pointer">+ Create one</button>
+                                        {can.project.create && <button onClick={() => setIsNewProjectOpen(true)} className="text-xs font-display font-semibold text-indigo-400 hover:text-indigo-300 bg-transparent border-none cursor-pointer">+ Create one</button>}
                                     </div>
                                 )}
                             </>
@@ -546,18 +574,24 @@ export default function ScrumBoard() {
                                         selected={selectedBoard}
                                         onSelect={setSelectedBoard}
                                         activeBoardDoc={activeBoardDoc}
-                                        onNew={() => setIsNewBoardOpen(true)}
-                                        onEdit={(b) => setEditBoardDoc(activeBoardDoc?.name === b.name ? activeBoardDoc : b)}
-                                        onDelete={(b) => setConfirmDeleteBoard(b)}
+                                        onNew={can.board.create ? () => setIsNewBoardOpen(true) : undefined}
+                                        onEdit={can.board.write ? (b) => setEditBoardDoc(activeBoardDoc?.name === b.name ? activeBoardDoc : b) : undefined}
+                                        onDelete={can.board.delete ? (b) => setConfirmDeleteBoard(b) : undefined}
                                     />
                                 </div>
                                 <BoardLanes
                                     tasks={filteredTasks}
                                     projectsMap={projectsMap}
                                     onSelectTask={handleOpenTask}
-                                    onStatusChange={handleStatusChange}
+                                    onStatusChange={can.task.write ? handleStatusChange : undefined}
                                     customBoard={selectedBoard !== "default" ? activeBoardDoc : null}
-                                    onMoveToColumn={handleMoveToColumn}
+                                    onMoveToColumn={can.task.write ? handleMoveToColumn : undefined}
+                                    onAddTask={!can.task.create ? undefined : (laneKey) => {
+                                        setNewTaskLane(selectedBoard !== "default" && activeBoardDoc
+                                            ? { custom_board: activeBoardDoc.name, custom_board_column: laneKey }
+                                            : { status: laneKey });
+                                        setIsNewTaskOpen(true);
+                                    }}
                                 />
                             </div>
                         )}
@@ -580,7 +614,7 @@ export default function ScrumBoard() {
             </div>
 
             {confirmConfig && <ConfirmModal {...confirmConfig} />}
-            {isNewProjectOpen && <NewProjectModal onClose={() => setIsNewProjectOpen(false)} onProjectCreated={() => { reloadProjects(); reloadSprints(); }} />}
+            {isNewProjectOpen && <NewProjectModal onClose={() => setIsNewProjectOpen(false)} onProjectCreated={() => { reloadProjects(); reloadDeletable(); reloadSprints(); }} />}
             {isNewSprintOpen && <NewSprintModal onClose={() => setIsNewSprintOpen(false)} onSprintCreated={reloadSprints} project={selectedProject === "all" ? "" : selectedProject} projects={frappeProjects} />}
             {isNewBoardOpen && (
                 <NewBoardModal
@@ -627,10 +661,13 @@ export default function ScrumBoard() {
                     onCancel={() => setConfirmDeleteBoard(null)}
                 />
             )}
+            {startingSprint && <StartSprintModal sprint={startingSprint} onClose={() => setStartingSprint(null)} onStart={startSprint} />}
             {isNewTaskOpen && (
                 <LocalNewTaskModal
-                    onClose={() => setIsNewTaskOpen(false)}
+                    onClose={() => { setIsNewTaskOpen(false); setNewTaskLane(null); }}
                     onTaskCreated={() => reloadTasks()}
+                    lane={newTaskLane}
+                    sprints={frappeSprints}
                     project={selectedProject === "all" ? "" : selectedProject}
                     projects={frappeProjects}
                     companies={frappeCompanies}
@@ -640,7 +677,7 @@ export default function ScrumBoard() {
     );
 }
 
-function LocalNewTaskModal({ project, projects = [], companies = [], onClose, onTaskCreated }) {
+function LocalNewTaskModal({ project, projects = [], companies = [], lane, sprints = [], onClose, onTaskCreated }) {
     const [subject, setSubject] = useState("");
     const [selectedProjectId, setSelectedProjectId] = useState(project || (projects?.[0]?.name || ""));
     const [selectedCompany, setSelectedCompany] = useState(companies?.[0]?.name || "");
@@ -654,23 +691,26 @@ function LocalNewTaskModal({ project, projects = [], companies = [], onClose, on
     const handleCreate = async () => {
         if (!subject.trim() || !selectedProjectId) return;
 
-        const today = new Date();
-        const tomorrow = new Date(today);
-        tomorrow.setDate(tomorrow.getDate() + 1);
-
         const docData = {
             subject: subject.trim(),
             project: selectedProjectId,
             status: 'Open',
             priority: 'Medium',
             task_weight: 1,
-            expected_start_date: today.toISOString().split('T')[0],
-            expected_end_date: tomorrow.toISOString().split('T')[0],
+            exp_start_date: localDate(),
+            exp_end_date: localDate(1),
             description: ""
         };
 
         if (selectedCompany) docData.company = selectedCompany;
         else if (companies && companies.length > 0) docData.company = companies[0].name;
+
+        if (lane) {
+            // The board only shows tasks in an active sprint.
+            const sprint = sprints.find(s => s.status === 'Active' && s.project === selectedProjectId);
+            if (!sprint) { toast.warn("This project has no active sprint. Start one first."); return; }
+            Object.assign(docData, lane, { custom_sprint: sprint.name });
+        }
 
         try {
             await createDoc('Task', docData);

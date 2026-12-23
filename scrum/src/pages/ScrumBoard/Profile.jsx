@@ -114,7 +114,7 @@ export function Profile({ currentUser, tasks = [], sprints = [], projects = [], 
 
     const handleStatClick = (filter) => {
         if (setSearch) setSearch(filter);
-        if (setViewMode) setViewMode('backlog');
+        if (setViewMode) setViewMode('all');
     };
 
     const projectName = (id) => projects.find(p => p.name === id)?.project_name || id;

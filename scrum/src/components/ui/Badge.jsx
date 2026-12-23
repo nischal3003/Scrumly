@@ -5,7 +5,7 @@ import { STATUS_CONFIG, PRIORITY_CONFIG } from "../../utils/constants";
  * Badge component displaying status indicator with a colored dot.
  */
 export function Badge({ status }) {
-    const cfg = STATUS_CONFIG[status] || STATUS_CONFIG["Backlog"];
+    const cfg = STATUS_CONFIG[status] || STATUS_CONFIG["Open"];
     return (
         <span
             className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-display font-semibold uppercase tracking-wider shadow-sm"

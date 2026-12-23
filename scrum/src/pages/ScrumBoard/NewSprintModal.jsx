@@ -6,6 +6,9 @@ import { useToast } from "../../components/ui/Toast";
 export function NewSprintModal({ project, projects = [], onClose, onSprintCreated }) {
     const [name, setName] = useState("");
     const [goal, setGoal] = useState("");
+    const [startDate, setStartDate] = useState("");
+    const [endDate, setEndDate] = useState("");
+    const [capacity, setCapacity] = useState("");
     // If project is empty or "all", we need to select one
     const [selectedProject, setSelectedProject] = useState(() => {
         if (project && project !== "all") return project;
@@ -26,6 +29,9 @@ export function NewSprintModal({ project, projects = [], onClose, onSprintCreate
             await createDoc('Sprint', {
                 sprint_name: name.trim(),
                 goal: goal.trim(),
+                start_date: startDate || null,
+                end_date: endDate || null,
+                capacity_points: Number(capacity) || 0,
                 project: selectedProject,
                 status: "Planning"
             });
@@ -83,6 +89,15 @@ export function NewSprintModal({ project, projects = [], onClose, onSprintCreate
                         placeholder="What are the key objectives for this sprint?"
                         className="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm font-bold bg-slate-50 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all resize-none placeholder:text-slate-300"
                     />
+                </div>
+
+                <div className="grid grid-cols-3 gap-3">
+                    {[["Start date", "date", startDate, setStartDate], ["End date", "date", endDate, setEndDate], ["Capacity", "number", capacity, setCapacity]].map(([text, type, value, set]) => (
+                        <div key={text}>
+                            <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-2">{text}</label>
+                            <input type={type} min={type === "number" ? "0" : undefined} value={value} onChange={e => set(e.target.value)} className="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm font-bold bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500" />
+                        </div>
+                    ))}
                 </div>
 
                 <div className="flex justify-end gap-3 mt-4 pt-4 border-t border-slate-100">
