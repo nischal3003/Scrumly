@@ -18,7 +18,7 @@ function addDays(day, count) {
 }
 
 const sum = (logs) => logs.reduce((total, log) => total + log.hours, 0);
-const taskLabel = (log) => log.subject || log.task || "Deleted task";
+const taskLabel = (log) => log.subject || log.task || "No task";
 
 export function Timesheet({ onOpenTask }) {
     const toast = useToast();

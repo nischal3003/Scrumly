@@ -3,38 +3,61 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import flt
 
-APPROVAL_FIELDS = ("status", "approved_by", "approved_on")
+from scrum_master.permissions import is_time_manager
+
+MAX_HOURS_PER_DAY = 24
+WARN_HOURS_PER_DAY = 12
 
 
 class ScrumTimeLog(Document):
 	"""These rules also cover the desk and the REST API, not only the Scrum screens."""
 
 	def validate(self):
+		self.guard_user()
 		self.guard_approval()
 		self.set_from_task()
 		self.check_hours()
 
+	def guard_user(self):
+		if is_time_manager():
+			return
+		before = self.get_doc_before_save()
+		if self.user != frappe.session.user:
+			frappe.throw(_("You can only log time against your own user."))
+		if before and before.user != self.user:
+			frappe.throw(_("The user on a time entry cannot be changed."))
+
 	def guard_approval(self):
-		# Set only by approve_time_logs.
+		# Set only by approve_time_logs, which stamps the approver on the server.
 		if self.flags.approving:
 			return
 		before = self.get_doc_before_save()
-		if not before:
-			if self.status != "Draft" or self.approved_by or self.approved_on:
-				frappe.throw(_("A new time entry cannot already be approved."))
-		elif before.status == "Approved":
-			frappe.throw(_("Approved time cannot be changed."))
-		elif any(self.has_value_changed(field) for field in APPROVAL_FIELDS):
+		if before and before.status == "Approved":
+			if not is_time_manager():
+				frappe.throw(_("Approved time can only be changed by a Scrum Master."))
+			# Otherwise a manager could raise their own hours after approval.
+			if frappe.session.user in (before.user, self.user):
+				frappe.throw(_("You cannot change your own approved time."))
+			if self.status == "Approved":
+				self.approved_by, self.approved_on = before.approved_by, before.approved_on
+		elif self.status == "Approved":
 			frappe.throw(_("Use Approve on the Timesheet page to approve time."))
+		if self.status != "Approved":
+			self.approved_by = self.approved_on = None
 
 	def set_from_task(self):
 		if self.is_new() and not self.task:
 			frappe.throw(_("Task is required."))
-		if not self.task:
-			# The task was deleted; the stored subject and project remain.
-			return
-		task = frappe.db.get_value("Task", self.task, ["subject", "project"], as_dict=True)
-		self.task_subject, self.project = task.subject, task.project
+		if self.task:
+			task = frappe.db.get_value("Task", self.task, ["subject", "project"], as_dict=True)
+			# Checked when the entry is made or repointed. Moving a task later keeps old entries as booked.
+			if self.is_new() or self.has_value_changed("task") or self.has_value_changed("project"):
+				if not task.project:
+					frappe.throw(_("Task {0} has no project, so time cannot be booked against it.").format(self.task))
+				if self.project and self.project != task.project:
+					frappe.throw(_("This task belongs to another project ({0}).").format(task.project))
+				self.project = task.project
+			self.task_subject = task.subject
 		self.user_name = frappe.utils.get_fullname(self.user)
 
 	def check_hours(self):
@@ -45,15 +68,29 @@ class ScrumTimeLog(Document):
 			filters={"user": self.user, "date": self.date, "name": ["!=", self.name or ""]},
 			pluck="hours",
 		)
-		total = sum(flt(hours) for hours in others) + flt(self.hours)
-		if total > 24.001:
-			frappe.throw(_("That makes {0} hours on {1}. A day has at most 24.").format(round(total, 2), self.date))
+		total = round(sum(flt(hours) for hours in others) + flt(self.hours), 2)
+		if total > MAX_HOURS_PER_DAY:
+			frappe.throw(_("That makes {0} hours on {1}. A day has at most 24.").format(total, self.date))
+		if total > WARN_HOURS_PER_DAY and not self.flags.approving:
+			frappe.msgprint(_("Heads up: {0} hours are now logged on {1}.").format(total, self.date))
+
+	def on_update(self):
+		self.update_actual_time()
 
 	def on_trash(self):
-		if self.status == "Approved" and self.task:
-			hours = frappe.get_all(
-				"Scrum Time Log",
-				filters={"task": self.task, "status": "Approved", "name": ["!=", self.name]},
-				pluck="hours",
-			)
-			frappe.db.set_value("Task", self.task, "actual_time", sum(flt(h) for h in hours))
+		if self.status == "Approved":
+			if not is_time_manager():
+				frappe.throw(_("Approved time cannot be deleted."))
+			self.update_actual_time(exclude=self.name)
+
+	def update_actual_time(self, exclude=None):
+		"""Task actual time is the sum of its approved entries."""
+		before = self.get_doc_before_save()
+		if not exclude and self.status != "Approved" and not (before and before.status == "Approved"):
+			return
+		for task in {self.task, before and before.task} - {None, ""}:
+			filters = {"task": task, "status": "Approved"}
+			if exclude:
+				filters["name"] = ["!=", exclude]
+			hours = frappe.get_all("Scrum Time Log", filters=filters, pluck="hours")
+			frappe.db.set_value("Task", task, "actual_time", sum(flt(h) for h in hours))

@@ -231,25 +231,36 @@ export default function ScrumBoard() {
         return msg;
     };
 
+    const { call: startSprintCall } = useFrappePostCall('scrum_master.apis.sprint.start_sprint');
+    const { call: completeSprintCall } = useFrappePostCall('scrum_master.apis.sprint.complete_sprint');
+
     const handleStartSprint = (sprintId) => {
         setStartingSprint((frappeSprints || []).find(s => s.name === sprintId) || null);
     };
 
     const startSprint = async (data) => {
         try {
-            await updateDoc('Sprint', startingSprint.name, { status: 'Active', ...data });
+            await startSprintCall({ sprint_name: startingSprint.name, ...data });
             setStartingSprint(null);
             reloadSprints(); reloadTasks(); setViewMode("board");
         } catch (err) { toast.error(extractServerError(err), { title: "Couldn't start sprint" }); }
     };
 
-    const handleCompleteSprint = (sprintId) => {
+    const handleCompleteSprint = async (sprintId) => {
+        let unfinished;
+        try {
+            const res = await completeSprintCall({ sprint_name: sprintId, dry_run: 1 });
+            unfinished = res.message.unfinished;
+        } catch (err) {
+            toast.error(serverError(err), { title: "Couldn't complete sprint" });
+            return;
+        }
         setConfirmConfig({
             title: "Complete Sprint",
-            message: "Move unfinished tasks back to backlog?",
+            message: unfinished ? `${unfinished} unfinished task${unfinished === 1 ? '' : 's'} will move to the backlog.` : "All tasks are finished. Complete this sprint?",
             onConfirm: async () => {
                 try {
-                    await updateDoc('Sprint', sprintId, { status: 'Completed' });
+                    await completeSprintCall({ sprint_name: sprintId });
                     reloadSprints(); reloadTasks();
                 } catch (err) {
                     toast.error(extractServerError(err), { title: "Couldn't complete sprint" });

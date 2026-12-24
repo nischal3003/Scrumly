@@ -3,6 +3,23 @@ import frappe
 SCRUM_ADMIN_ROLES = {"System Manager", "Projects Manager"}
 
 
+TIME_MANAGER_ROLES = {"Scrum Master", "System Manager", "Projects Manager"}
+
+
+def is_time_manager(user: str | None = None) -> bool:
+    """May approve time and correct other people's entries."""
+    return bool(TIME_MANAGER_ROLES.intersection(frappe.get_roles(user or frappe.session.user)))
+
+
+SCRUM_ROLES = {"Scrum Master", "Scrum Developer", "Scrum Viewer"}
+READ_TYPES = (None, "read", "select", "report", "export", "print", "email")
+
+
+def _sees_all(user: str) -> bool:
+    """Scrum roles view every project. Changes still need project membership."""
+    return bool(SCRUM_ROLES.intersection(frappe.get_roles(user)))
+
+
 def _is_admin(user: str) -> bool:
     if user == "Administrator":
         return True
@@ -19,7 +36,7 @@ def _user_in_project(user: str, project: str | None) -> bool:
 
 def project_query(user: str | None = None) -> str:
     user = user or frappe.session.user
-    if _is_admin(user):
+    if _is_admin(user) or _sees_all(user):
         return ""
     u = frappe.db.escape(user)
     return (
@@ -31,6 +48,8 @@ def project_query(user: str | None = None) -> str:
 def project_has_permission(doc, ptype=None, user=None):
     user = user or frappe.session.user
     if _is_admin(user):
+        return True
+    if ptype in READ_TYPES and _sees_all(user):
         return True
     if doc.owner == user:
         return True
@@ -49,7 +68,7 @@ def _project_scoped_query(doctype: str, user: str) -> str:
 
 def sprint_query(user: str | None = None) -> str:
     user = user or frappe.session.user
-    if _is_admin(user):
+    if _is_admin(user) or _sees_all(user):
         return ""
     return _project_scoped_query("Sprint", user)
 
@@ -58,6 +77,8 @@ def sprint_has_permission(doc, ptype=None, user=None):
     user = user or frappe.session.user
     if _is_admin(user):
         return True
+    if ptype in READ_TYPES and _sees_all(user):
+        return True
     if doc.owner == user:
         return True
     return _user_in_project(user, doc.get("project"))
@@ -65,7 +86,7 @@ def sprint_has_permission(doc, ptype=None, user=None):
 
 def scrum_board_query(user: str | None = None) -> str:
     user = user or frappe.session.user
-    if _is_admin(user):
+    if _is_admin(user) or _sees_all(user):
         return ""
     return _project_scoped_query("Scrum Board", user)
 
@@ -74,6 +95,8 @@ def scrum_board_has_permission(doc, ptype=None, user=None):
     user = user or frappe.session.user
     if _is_admin(user):
         return True
+    if ptype in READ_TYPES and _sees_all(user):
+        return True
     if doc.owner == user:
         return True
     return _user_in_project(user, doc.get("project"))
@@ -81,7 +104,7 @@ def scrum_board_has_permission(doc, ptype=None, user=None):
 
 def task_query(user: str | None = None) -> str:
     user = user or frappe.session.user
-    if _is_admin(user):
+    if _is_admin(user) or _sees_all(user):
         return ""
     u = frappe.db.escape(user)
     assign_pat = frappe.db.escape(f'%"{user}"%')
@@ -96,6 +119,8 @@ def task_query(user: str | None = None) -> str:
 def task_has_permission(doc, ptype=None, user=None):
     user = user or frappe.session.user
     if _is_admin(user):
+        return True
+    if ptype in READ_TYPES and _sees_all(user):
         return True
     if doc.owner == user:
         return True

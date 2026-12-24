@@ -3,7 +3,7 @@
 
 import frappe
 from frappe.model.document import Document
-from frappe.utils import getdate
+from frappe.utils import getdate, today
 
 CLOSED_TASK_STATUSES = ("Completed", "Cancelled")
 
@@ -15,6 +15,15 @@ class Sprint(Document):
 		if self.status == "Active" and self.has_value_changed("status"):
 			self.check_no_other_active_sprint()
 			self.snapshot_committed_points()
+
+		self.track_end_dates()
+
+	def track_end_dates(self):
+		"""Keeps the plan and the actual finish apart. end_date is never changed."""
+		if self.status in ("Active", "Completed") and not self.planned_end_date:
+			self.planned_end_date = self.end_date
+		if self.status == "Completed" and self.has_value_changed("status"):
+			self.actual_end_date = today()
 
 	def on_update(self):
 		if self.status == "Completed" and self.has_value_changed("status"):

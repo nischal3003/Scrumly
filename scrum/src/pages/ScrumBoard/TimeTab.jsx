@@ -29,7 +29,9 @@ export function TimeTab({ taskName }) {
     const handleLog = async (e) => {
         e.preventDefault();
         try {
-            await logTime({ task: taskName, date, hours: Number(hours), description: note });
+            const res = await logTime({ task: taskName, date, hours: Number(hours), description: note });
+            // The server warns about long days.
+            if (res?._server_messages) toast.warn(serverError(res));
             setHours("");
             setNote("");
             mutate();

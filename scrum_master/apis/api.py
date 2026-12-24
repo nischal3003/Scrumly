@@ -322,14 +322,12 @@ def get_assignable_users():
     """People a task can be given to. Scrum roles cannot list User themselves."""
     if not frappe.has_permission("Task", "read"):
         frappe.throw(frappe._("Not permitted"), frappe.PermissionError)
-    roles = ["Scrum Master", "Scrum Developer", "Projects Manager", "System Manager"]
-    names = set(frappe.get_all("Has Role", filters={"role": ["in", roles], "parenttype": "User"}, pluck="parent"))
-    names.update(frappe.get_all("Project User", pluck="user"))
     return frappe.get_all(
         "User",
-        filters={"name": ["in", list(names)], "enabled": 1},
+        filters={"enabled": 1, "user_type": "System User", "name": ["not in", ["Guest", "Administrator"]]},
         fields=["name", "full_name"],
         order_by="full_name",
+        limit_page_length=0,
     )
 
 

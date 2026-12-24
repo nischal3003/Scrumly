@@ -11,7 +11,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, cint, flt, get_datetime, getdate, now_datetime, today
 
-from scrum_master.permissions import _is_admin, _user_in_project
+from scrum_master.permissions import _is_admin, _user_in_project, is_time_manager
 
 LOG = "Scrum Time Log"
 TIMER_KEY = "scrum_timer"
@@ -67,7 +67,11 @@ def _logs(filters):
 def get_task_time(task):
 	if not frappe.has_permission("Task", "read", doc=task):
 		frappe.throw(_("Not permitted to view this Task"), frappe.PermissionError)
-	logs = _logs({"task": task})
+	filters = {"task": task}
+	# Developers see only their own time.
+	if not is_time_manager() and "Scrum Viewer" not in frappe.get_roles():
+		filters["user"] = frappe.session.user
+	logs = _logs(filters)
 	return {
 		"logs": logs,
 		"total_hours": sum(flt(row.hours) for row in logs),
@@ -156,13 +160,14 @@ def discard_timer():
 
 
 def _can_approve(log):
-	"""Admins approve anything; a Scrum Master approves others' time on their projects."""
+	"""Nobody approves their own time. A Scrum Master is limited to their projects."""
 	user = frappe.session.user
+	if log.user == user:
+		return False
 	if _is_admin(user):
 		return True
 	return (
-		log.user != user
-		and "Scrum Master" in frappe.get_roles(user)
+		"Scrum Master" in frappe.get_roles(user)
 		and _user_in_project(user, log.project)
 	)
 
@@ -207,22 +212,12 @@ def approve_time_logs(names):
 	docs = [frappe.get_doc(LOG, name) for name in names]
 	if not all(_can_approve(doc) for doc in docs):
 		frappe.throw(_("Not permitted to approve this time"), frappe.PermissionError)
-	tasks = set()
 	for doc in docs:
 		if doc.status != "Draft":
 			continue
 		doc.update({"status": "Approved", "approved_by": frappe.session.user, "approved_on": now_datetime()})
 		doc.flags.approving = True
 		doc.save(ignore_permissions=True)
-		if doc.task:
-			tasks.add(doc.task)
-	for task in tasks:
-		_update_actual_time(task)
-
-
-def _update_actual_time(task):
-	hours = frappe.get_all(LOG, filters={"task": task, "status": "Approved"}, pluck="hours")
-	frappe.db.set_value("Task", task, "actual_time", sum(flt(h) for h in hours))
 
 
 def unlink_task(doc, method=None):
