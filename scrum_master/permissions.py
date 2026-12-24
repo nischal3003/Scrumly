@@ -87,6 +87,7 @@ def task_query(user: str | None = None) -> str:
     assign_pat = frappe.db.escape(f'%"{user}"%')
     return (
         f"(`tabTask`.`_assign` like {assign_pat} "
+        f"or `tabTask`.`custom_assignee` = {u} "
         f"or `tabTask`.`project` in (select parent from `tabProject User` where user = {u}) "
         f"or `tabTask`.`owner` = {u})"
     )
@@ -97,6 +98,8 @@ def task_has_permission(doc, ptype=None, user=None):
     if _is_admin(user):
         return True
     if doc.owner == user:
+        return True
+    if doc.get("custom_assignee") == user:
         return True
     assigned = doc.get("_assign") or ""
     if user and f'"{user}"' in assigned:

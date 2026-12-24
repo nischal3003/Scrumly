@@ -98,7 +98,7 @@ export function Dashboard({ tasks = [], sprints = [], employees = [], selectedPr
 
         const workload = {};
         sprintTasks.forEach(t => {
-            const owner = t.employee || t.owner || 'Unassigned';
+            const owner = t.custom_assignee || 'Unassigned';
             if (!workload[owner]) workload[owner] = { points: 0, count: 0, done: 0 };
             workload[owner].points += (Number(t.task_weight) || 0);
             workload[owner].count += 1;
@@ -479,7 +479,7 @@ function StatCard({ title, value, sub, tone = "indigo", icon, onClick, index = 0
         <div
             onClick={onClick}
             style={{ animationDelay: `${100 + index * 60}ms` }}
-            className={`bg-white p-5 rounded-2xl border border-slate-200/60 shadow-[0_2px_12px_-6px_rgba(15,23,42,0.05)] hover:border-indigo-200 transition-colors duration-200 ${onClick ? 'cursor-pointer' : ''} animate-pop-in`}
+            className={`bg-white p-5 rounded-2xl border border-slate-200/60 shadow-[0_2px_12px_-6px_rgba(15,23,42,0.05)] hover:border-indigo-200 transition-colors duration-200 ${onClick ? 'cursor-pointer select-none' : ''} animate-pop-in`}
         >
             <div className="flex items-start justify-between mb-4">
                 <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${t.bg} ${t.text} ring-1 ${t.ring}`}>

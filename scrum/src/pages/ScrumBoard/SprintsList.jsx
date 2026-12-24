@@ -716,7 +716,7 @@ function TaskRow({ task, onSelect, onDelete, onAddSubtask, toggleExpand, isExpan
                     <div className="px-2 py-0.5 rounded-md text-[11px] font-display font-semibold uppercase tracking-wider" style={{ background: pStyle.bg, color: pStyle.text }}>{pStyle.label}</div>
                     <div className="hidden md:block px-2 py-0.5 rounded-md text-[11px] font-display font-semibold uppercase tracking-wider border border-slate-100" style={{ background: STATUS_CONFIG[task.status]?.bg || '#f8fafc', color: STATUS_CONFIG[task.status]?.color || '#64748b' }}>{STATUS_CONFIG[task.status]?.label || task.status}</div>
                     <div className="w-7 text-center text-xs font-display font-bold text-slate-600 bg-slate-100 py-0.5 rounded-md tabular-nums">{task.task_weight || 0}</div>
-                    <Avatar name={task.employee || task.owner} size={22} />
+                    <Avatar name={task.custom_assignee || "Unassigned"} size={22} />
                 </div>
             </div>
         </div>

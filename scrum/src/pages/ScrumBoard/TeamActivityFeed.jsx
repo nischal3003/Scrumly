@@ -19,6 +19,7 @@ const FIELD_LABELS = {
     parent_task: 'Parent task',
     project: 'Project',
     employee: 'Employee',
+    custom_assignee: 'Assignee',
     _user_tags: 'Tags',
     is_group: 'Is group',
 };
