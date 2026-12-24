@@ -5,12 +5,13 @@ import { Avatar } from "../../components/ui/Avatar";
 import { Badge, PriorityBadge } from "../../components/ui/Badge";
 import { Tooltip } from "../../components/ui/Tooltip";
 import { NewTaskRow } from "./NewTaskRow";
+import { TimeTab } from "./TimeTab";
 import { ConfirmModal } from "../../components/ui/ConfirmModal";
 import { useToast } from "../../components/ui/Toast";
 import { serverError } from "../../utils/serverError";
 import { usePermissions } from "../../utils/usePermissions";
 
-export function TaskDetailPanel({ task, projects, employees = [], onClose, onStatusChange, isUpdatingStatus, onTaskUpdated, onTaskDeleted, onOpenSubtask, hasChildren }) {
+export function TaskDetailPanel({ task, projects, employees = [], users = [], onClose, onStatusChange, isUpdatingStatus, onTaskUpdated, onTaskDeleted, onOpenSubtask, hasChildren }) {
     const toast = useToast();
     const can = usePermissions();
     const [activeTab, setActiveTab] = useState('Details');
@@ -230,7 +231,7 @@ export function TaskDetailPanel({ task, projects, employees = [], onClose, onSta
 
             {/* 2. TABS */}
             <div className="flex gap-1 px-6 py-3 border-b border-slate-200/60 bg-white/80 backdrop-blur-sm shrink-0">
-                {['Details', 'Subitems', 'Activities'].map(tab => (
+                {['Details', 'Subitems', 'Time', 'Activities'].map(tab => (
                     <button
                         key={tab}
                         onClick={() => setActiveTab(tab)}
@@ -385,14 +386,15 @@ export function TaskDetailPanel({ task, projects, employees = [], onClose, onSta
                                     <div>
                                         <span className="block text-[11px] text-slate-400 font-display font-semibold mb-2 uppercase tracking-widest">Assignee</span>
                                         <select
-                                            value={task.employee || ""}
-                                            onChange={(e) => handleSave("employee", e.target.value)}
+                                            value={task.custom_assignee || ""}
+                                            onChange={(e) => handleSave("custom_assignee", e.target.value)}
                                             className="w-full px-3.5 py-2.5 bg-slate-50/60 border border-slate-200/70 rounded-xl text-sm font-display font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-indigo-200 focus:border-indigo-300 focus:bg-white transition-all cursor-pointer appearance-none"
                                         >
                                             <option value="">Unassigned</option>
-                                            {employees.map(emp => (
-                                                <option key={emp.name} value={emp.name}>{emp.employee_name || emp.name}</option>
+                                            {users.map(u => (
+                                                <option key={u.name} value={u.name}>{u.full_name || u.name}</option>
                                             ))}
+                                            {task.custom_assignee && !users.some(u => u.name === task.custom_assignee) && <option value={task.custom_assignee}>{task.custom_assignee}</option>}
                                         </select>
                                     </div>
                                     <div>
@@ -519,6 +521,8 @@ export function TaskDetailPanel({ task, projects, employees = [], onClose, onSta
                             </div>
                         </div>
                     )}
+
+                    {activeTab === 'Time' && <TimeTab key={task.name} taskName={task.name} />}
 
                     {activeTab === 'Activities' && (
                         <div className="bg-white/80 backdrop-blur-sm p-6 rounded-3xl border border-slate-200/70 shadow-[0_4px_24px_-12px_rgba(15,23,42,0.08)] flex flex-col h-[540px]">

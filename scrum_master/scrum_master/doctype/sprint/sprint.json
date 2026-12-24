@@ -12,7 +12,9 @@
   "capacity_points",
   "committed_points_snapshot",
   "start_date",
-  "end_date"
+  "end_date",
+  "planned_end_date",
+  "actual_end_date"
  ],
  "fields": [
   {
@@ -60,12 +62,26 @@
    "fieldname": "committed_points_snapshot",
    "fieldtype": "Float",
    "label": "Committed Points Snapshot"
+  },
+  {
+   "fieldname": "planned_end_date",
+   "label": "Planned End Date",
+   "fieldtype": "Date",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "actual_end_date",
+   "label": "Actual End Date",
+   "fieldtype": "Date",
+   "read_only": 1,
+   "no_copy": 1
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-23 18:00:00.000000",
+ "modified": "2026-12-24 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "Scrum Master",
  "name": "Sprint",

@@ -5,3 +5,4 @@ scrum_master.patches.scrum_user_to_developer
 
 [post_model_sync]
 # Patches added in this section will be executed after doctypes are migrated
+scrum_master.patches.team_hardening

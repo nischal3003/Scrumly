@@ -149,7 +149,8 @@ has_permission = {
 # Hook on document methods and events
 
 doc_events = {
-	"Task": {"validate": "scrum_master.task_rules.validate_sprint_project"},
+	"Task": {"validate": "scrum_master.task_rules.validate_sprint_project",
+		"on_trash": "scrum_master.apis.timesheet.unlink_task",},
 }
 
 # doc_events = {

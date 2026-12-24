@@ -14,6 +14,13 @@ TASK_CUSTOM_FIELDS = [
 		"insert_after": "completed_on",
 	},
 	{
+		"fieldname": "custom_assignee",
+		"label": "Assignee",
+		"fieldtype": "Link",
+		"options": "User",
+		"insert_after": "employee",
+	},
+	{
 		"fieldname": "custom_sprint",
 		"label": "Sprint",
 		"fieldtype": "Link",
@@ -56,7 +63,17 @@ def ensure_task_custom_fields():
 			continue
 		doc = frappe.get_doc({"doctype": "Custom Field", "dt": "Task", **spec})
 		doc.insert(ignore_permissions=True)
+		if spec["fieldname"] == "custom_assignee":
+			copy_employee_assignments()
 	frappe.db.commit()
+
+
+def copy_employee_assignments():
+	"""Tasks assigned before the Assignee field existed used the Employee field."""
+	frappe.db.sql(
+		"""update `tabTask` t join `tabEmployee` e on e.name = t.employee
+		set t.custom_assignee = e.user_id where ifnull(e.user_id, '') != ''"""
+	)
 
 
 def ensure_task_types():

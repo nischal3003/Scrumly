@@ -170,7 +170,7 @@ function BoardCard({ task, projectsMap, onSelectTask, animationDelay, canDrag })
                         </span>
                     )}
                 </div>
-                <Avatar name={task.employee || task.owner} size={26} className="border-2 border-white ring-1 ring-slate-100" />
+                <Avatar name={task.custom_assignee || "Unassigned"} size={26} className="border-2 border-white ring-1 ring-slate-100" />
             </div>
         </div>
     );

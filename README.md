@@ -44,7 +44,9 @@ To move them to another server, take `bench --site <site> backup --with-files` a
 | Scrum Viewer | view | view | view |
 
 - Assign roles in each user's User record. Nobody is made Scrum Master automatically.
-- Users see projects they are a member of, plus records they created or tasks assigned to them.
+- Scrum roles see every project. Editing and time logging need project membership (or a record you created, or a task assigned to you).
+- Developers see only their own time entries. Nobody approves their own time.
+- The Project Time Summary report gives hours by project and member.
 - System Manager and Projects Manager see everything.
 - ERPNext's own roles (for example Projects User) still grant their usual access on top of these.
 - On upgrade, the old `Scrum User` role is renamed to `Scrum Developer`.

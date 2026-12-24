@@ -5,7 +5,7 @@ const FILTERS = {
     status: (t, v) => (t.status || "Open").toLowerCase() === v,
     type: (t, v) => (t.type || "Story").toLowerCase() === v,
     priority: (t, v) => (t.priority || "Medium").toLowerCase() === v,
-    assignee: (t, v) => (t.employee || t.owner || "unassigned").toLowerCase() === v,
+    assignee: (t, v) => (t.custom_assignee || "unassigned").toLowerCase() === v,
     owner: (t, v) => (t.owner || "").toLowerCase() === v,
     project: (t, v) => (t.project || "").toLowerCase() === v,
 };

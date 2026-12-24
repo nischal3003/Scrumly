@@ -29,7 +29,7 @@ export function Profile({ currentUser, tasks = [], sprints = [], projects = [], 
     const location = userDoc?.location;
     const phone = userDoc?.phone || userDoc?.mobile_no;
 
-    const myTasks = useMemo(() => tasks.filter(t => t.owner === currentUser), [tasks, currentUser]);
+    const myTasks = useMemo(() => tasks.filter(t => t.custom_assignee === currentUser), [tasks, currentUser]);
 
     const stats = useMemo(() => {
         const completed = myTasks.filter(t => t.status === 'Completed');

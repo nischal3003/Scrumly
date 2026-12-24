@@ -1,5 +1,7 @@
 import frappe
 
+from scrum_master.apis.timesheet import unlink_project
+
 
 @frappe.whitelist()
 def force_delete_task(name):
@@ -209,6 +211,8 @@ def delete_project(name):
         except Exception as e:
             frappe.log_error(message=f"delete_project: failed board {bname}: {e}", title="Delete Project")
 
+    unlink_project(name)
+
     # Project itself
     frappe.delete_doc("Project", name, force=True)
     frappe.db.commit()
@@ -311,6 +315,20 @@ def get_deletable_projects():
         for name in frappe.get_list("Project", pluck="name", limit_page_length=0)
         if frappe.has_permission("Project", "delete", doc=name)
     ]
+
+
+@frappe.whitelist()
+def get_assignable_users():
+    """People a task can be given to. Scrum roles cannot list User themselves."""
+    if not frappe.has_permission("Task", "read"):
+        frappe.throw(frappe._("Not permitted"), frappe.PermissionError)
+    return frappe.get_all(
+        "User",
+        filters={"enabled": 1, "user_type": "System User", "name": ["not in", ["Guest", "Administrator"]]},
+        fields=["name", "full_name"],
+        order_by="full_name",
+        limit_page_length=0,
+    )
 
 
 @frappe.whitelist()

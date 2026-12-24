@@ -72,6 +72,12 @@ html, body, #root {
   border: 1px solid rgba(226, 232, 240, 0.8);
 }
 
+/* Soft text highlight */
+::selection {
+  background: #dbeafe;
+  color: #0f172a;
+}
+
 /* Custom Scrollbars */
 ::-webkit-scrollbar {
   width: 5px;
