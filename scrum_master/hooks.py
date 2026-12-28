@@ -13,6 +13,9 @@ after_migrate = ["scrum_master.setup.after_migrate"]
 
 required_apps = ["erpnext"]
 
+# Desk top bar button that opens the Scrum app
+app_include_js = "/assets/scrum_master/js/scrum_button.js"
+
 # Each item in the list will be shown as an app in the apps page
 # add_to_apps_screen = [
 # 	{
@@ -149,7 +152,8 @@ has_permission = {
 # Hook on document methods and events
 
 doc_events = {
-	"Task": {"validate": "scrum_master.task_rules.validate_sprint_project",
+	"Task": {"before_validate": "scrum_master.task_rules.fill_open_date",
+		"validate": "scrum_master.task_rules.validate_sprint_project",
 		"on_trash": "scrum_master.apis.timesheet.unlink_task",},
 }
 

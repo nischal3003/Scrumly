@@ -741,14 +741,7 @@ function LocalNewTaskModal({ project, projects = [], companies = [], lane, sprin
             onClose();
         } catch (err) {
             console.error("Task Creation Error:", err);
-            let msg = err.message || "Unknown error";
-            try {
-                if (err.response?._server_messages) {
-                    const messages = JSON.parse(err.response._server_messages);
-                    msg = messages.map(m => JSON.parse(m).message).join("\n");
-                }
-            } catch (e) {}
-            toast.error(msg, { title: "Couldn't create task" });
+            toast.error(serverError(err), { title: "Couldn't create task" });
         }
     };
 
