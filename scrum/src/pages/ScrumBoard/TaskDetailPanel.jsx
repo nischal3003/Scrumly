@@ -10,6 +10,7 @@ import { ConfirmModal } from "../../components/ui/ConfirmModal";
 import { useToast } from "../../components/ui/Toast";
 import { serverError } from "../../utils/serverError";
 import { usePermissions } from "../../utils/usePermissions";
+import { localDate } from "../../utils/localDate";
 
 export function TaskDetailPanel({ task, projects, employees = [], users = [], onClose, onStatusChange, isUpdatingStatus, onTaskUpdated, onTaskDeleted, onOpenSubtask, hasChildren }) {
     const toast = useToast();
@@ -148,6 +149,7 @@ export function TaskDetailPanel({ task, projects, employees = [], users = [], on
                 subject: newSubtaskSubject.trim(),
                 parent_task: task.name,
                 project: task.project,
+                open_date: localDate(),
                 status: 'Open',
                 task_weight: 1,
                 priority: 'Medium'

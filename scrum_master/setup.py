@@ -13,6 +13,14 @@ TASK_CUSTOM_FIELDS = [
 		"options": "Employee",
 		"insert_after": "completed_on",
 	},
+	# Some sites already have this, and make it mandatory.
+	{
+		"fieldname": "open_date",
+		"label": "Open Date",
+		"fieldtype": "Date",
+		"default": "Today",
+		"insert_after": "exp_end_date",
+	},
 	{
 		"fieldname": "custom_assignee",
 		"label": "Assignee",

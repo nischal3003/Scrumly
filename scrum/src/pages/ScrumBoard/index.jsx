@@ -188,6 +188,7 @@ export default function ScrumBoard() {
                 type: type || 'Story', 
                 custom_sprint: sprintId || "", 
                 project: targetProject, 
+                open_date: localDate(),
                 status: 'Open', 
                 task_weight: 1, 
                 priority: 'Medium',
@@ -704,6 +705,7 @@ function LocalNewTaskModal({ project, projects = [], companies = [], lane, sprin
     const [subject, setSubject] = useState("");
     const [selectedProjectId, setSelectedProjectId] = useState(project || (projects?.[0]?.name || ""));
     const [selectedCompany, setSelectedCompany] = useState(companies?.[0]?.name || "");
+    const [openDate, setOpenDate] = useState(localDate());
     const { createDoc, isLoading } = useFrappeCreateDoc();
     const toast = useToast();
 
@@ -720,6 +722,7 @@ function LocalNewTaskModal({ project, projects = [], companies = [], lane, sprin
             status: 'Open',
             priority: 'Medium',
             task_weight: 1,
+            open_date: openDate || localDate(),
             exp_start_date: localDate(),
             exp_end_date: localDate(1),
             description: ""
@@ -759,6 +762,11 @@ function LocalNewTaskModal({ project, projects = [], companies = [], lane, sprin
                         <option value="" disabled>Select project</option>
                         {projects.map(p => <option key={p.name} value={p.name}>{p.project_name || p.name}</option>)}
                     </select>
+                </div>
+
+                <div>
+                    <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-1.5">Open Date *</label>
+                    <input type="date" value={openDate} onChange={e => setOpenDate(e.target.value)} className="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm font-bold bg-slate-50 outline-none" />
                 </div>
 
                 {companies.length > 0 && (
