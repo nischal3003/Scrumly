@@ -317,14 +317,34 @@ def get_deletable_projects():
     ]
 
 
+# Only this company's staff can be given tasks. A site can name another in its
+# site config as scrum_assignee_company.
+ASSIGNEE_COMPANY = "Octo Advisory"
+
+
 @frappe.whitelist()
 def get_assignable_users():
-    """People a task can be given to. Scrum roles cannot list User themselves."""
+    """Users with an active employee record in the assignee company.
+
+    Scrum roles cannot list User or Employee themselves.
+    """
     if not frappe.has_permission("Task", "read"):
         frappe.throw(frappe._("Not permitted"), frappe.PermissionError)
+    staff = frappe.get_all(
+        "Employee",
+        filters={
+            "status": "Active",
+            "company": frappe.conf.get("scrum_assignee_company") or ASSIGNEE_COMPANY,
+            "user_id": ["is", "set"],
+        },
+        pluck="user_id",
+        limit_page_length=0,
+    )
+    if not staff:
+        return []
     return frappe.get_all(
         "User",
-        filters={"enabled": 1, "user_type": "System User", "name": ["not in", ["Guest", "Administrator"]]},
+        filters={"enabled": 1, "user_type": "System User", "name": ["in", staff]},
         fields=["name", "full_name"],
         order_by="full_name",
         limit_page_length=0,

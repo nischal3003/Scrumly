@@ -337,7 +337,7 @@ export function SprintsList({ selectedProject, tasks: propTasks = [], sprints: p
                                                 <span className="hidden md:inline text-[11px] text-slate-400 tabular-nums whitespace-nowrap">{fmtShort(s.start_date)}{s.start_date && s.end_date ? ' – ' : ''}{fmtShort(s.end_date)}</span>
                                             )}
                                             <span className="text-[11px] font-display font-semibold tabular-nums text-emerald-700 bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded-md whitespace-nowrap">{donePoints}/{totalPoints} pts</span>
-                                            <span className="hidden sm:inline text-[10px] font-display font-bold uppercase tracking-widest text-emerald-600">Done</span>
+                                            <span className="hidden sm:inline text-[10px] font-display font-bold uppercase tracking-widest text-emerald-600">Completed</span>
                                         </div>
                                         {isExpanded && (
                                             <div className="mt-2 mx-2 bg-white rounded-xl border border-slate-100 p-2">
@@ -602,7 +602,7 @@ export function SprintsList({ selectedProject, tasks: propTasks = [], sprints: p
                                             <span className="hidden md:inline text-[11px] text-slate-400 tabular-nums whitespace-nowrap">{fmtShort(s.start_date)}{s.start_date && s.end_date ? ' – ' : ''}{fmtShort(s.end_date)}</span>
                                         )}
                                         <span className="text-[11px] font-display font-semibold tabular-nums text-emerald-700 bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded-md whitespace-nowrap">{donePoints}/{Math.max(Number(s.committed_points_snapshot) || 0, donePoints)} pts</span>
-                                        <span className="hidden sm:inline text-[10px] font-display font-bold uppercase tracking-widest text-emerald-600">Done</span>
+                                        <span className="hidden sm:inline text-[10px] font-display font-bold uppercase tracking-widest text-emerald-600">Completed</span>
                                         {onDeleteSprint && can.sprint.delete && (
                                             <button
                                                 onClick={(e) => { e.stopPropagation(); onDeleteSprint(s.name, s.sprint_name || s.name); }}

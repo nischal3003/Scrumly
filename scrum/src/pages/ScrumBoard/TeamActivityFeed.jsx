@@ -4,7 +4,7 @@ import { Avatar } from "../../components/ui/Avatar";
 import { STATUS_CONFIG, TASK_TYPE_CONFIG } from "../../utils/constants";
 
 const FIELD_LABELS = {
-    subject: 'Subject',
+    subject: 'Task name',
     status: 'Status',
     priority: 'Priority',
     task_weight: 'Story point estimate',

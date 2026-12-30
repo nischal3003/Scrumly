@@ -152,7 +152,10 @@ has_permission = {
 # Hook on document methods and events
 
 doc_events = {
-	"Task": {"before_validate": "scrum_master.task_rules.fill_open_date",
+	"Task": {"before_validate": [
+			"scrum_master.task_rules.fill_open_date",
+			"scrum_master.task_rules.sync_task_status",
+		],
 		"validate": "scrum_master.task_rules.validate_sprint_project",
 		"on_trash": "scrum_master.apis.timesheet.unlink_task",},
 }

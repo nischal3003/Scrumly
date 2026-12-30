@@ -219,7 +219,7 @@ export function TaskDetailPanel({ task, projects, employees = [], users = [], on
                                 ? <><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></>
                                 : <polyline points="20 6 9 17 4 12"/>}
                         </svg>
-                        {task.status === 'Completed' ? 'Reopen' : 'Done'}
+                        {task.status === 'Completed' ? 'Reopen' : 'Completed'}
                     </button>}
                     {can.task.delete && <button
                         onClick={() => setIsConfirmDeleteOpen(true)}
@@ -233,7 +233,7 @@ export function TaskDetailPanel({ task, projects, employees = [], users = [], on
 
             {/* 2. TABS */}
             <div className="flex gap-1 px-6 py-3 border-b border-slate-200/60 bg-white/80 backdrop-blur-sm shrink-0">
-                {['Details', 'Subitems', 'Time', 'Activities'].map(tab => (
+                {['Details', 'Subtasks', 'Time', 'Comments'].map(tab => (
                     <button
                         key={tab}
                         onClick={() => setActiveTab(tab)}
@@ -461,7 +461,7 @@ export function TaskDetailPanel({ task, projects, employees = [], users = [], on
                         </fieldset>
                     )}
 
-                    {activeTab === 'Subitems' && (
+                    {activeTab === 'Subtasks' && (
                         <div className="bg-white/80 backdrop-blur-sm p-6 rounded-3xl border border-slate-200/70 shadow-[0_4px_24px_-12px_rgba(15,23,42,0.08)]">
                             <div className="flex justify-between items-center mb-5">
                                 <div className="flex items-center gap-2.5">
@@ -490,7 +490,7 @@ export function TaskDetailPanel({ task, projects, employees = [], users = [], on
                                         value={newSubtaskSubject}
                                         onChange={e => setNewSubtaskSubject(e.target.value)}
                                         onKeyDown={e => e.key === 'Enter' && handleCreateSubtask()}
-                                        placeholder="What needs to be done?"
+                                        placeholder="Task name"
                                         className="flex-1 border-none bg-transparent px-2 py-1 text-sm outline-none font-medium"
                                     />
                                     <button
@@ -526,13 +526,13 @@ export function TaskDetailPanel({ task, projects, employees = [], users = [], on
 
                     {activeTab === 'Time' && <TimeTab key={task.name} taskName={task.name} />}
 
-                    {activeTab === 'Activities' && (
+                    {activeTab === 'Comments' && (
                         <div className="bg-white/80 backdrop-blur-sm p-6 rounded-3xl border border-slate-200/70 shadow-[0_4px_24px_-12px_rgba(15,23,42,0.08)] flex flex-col h-[540px]">
                             <div className="flex items-center gap-2.5 mb-4 pb-4 border-b border-slate-100/80">
                                 <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-sm shadow-indigo-200/50">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
                                 </div>
-                                <h3 className="font-display font-semibold text-slate-800 text-base tracking-tight">Conversation</h3>
+                                <h3 className="font-display font-semibold text-slate-800 text-base tracking-tight">Comments</h3>
                             </div>
                             <div className="flex-1 overflow-y-auto flex flex-col gap-4 mb-4 custom-scrollbar pr-2">
                                 {comments.map(c => (
@@ -543,7 +543,7 @@ export function TaskDetailPanel({ task, projects, employees = [], users = [], on
                                                 <span className="text-sm font-display font-semibold text-slate-800">{employees.find(e => e.name === c.owner)?.employee_name || c.owner}</span>
                                                 <span className="text-[11px] text-slate-400 font-display font-semibold uppercase tracking-wider tabular-nums">{new Date(c.creation).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</span>
                                             </div>
-                                            <div className="text-sm text-slate-700 leading-relaxed" dangerouslySetInnerHTML={{ __html: c.content }} />
+                                            <div className="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap" dangerouslySetInnerHTML={{ __html: c.content }} />
                                         </div>
                                     </div>
                                 ))}
@@ -558,19 +558,19 @@ export function TaskDetailPanel({ task, projects, employees = [], users = [], on
                                 )}
                             </div>
                             {can.task.write && <div className="pt-3 shrink-0">
-                                <div className="flex gap-2 bg-slate-50/60 border border-slate-200/70 p-1.5 rounded-2xl focus-within:border-indigo-300 focus-within:ring-2 focus-within:ring-indigo-100 focus-within:bg-white transition-all">
-                                    <input
-                                        type="text"
+                                <div className="flex items-end gap-2 bg-slate-50/60 border border-slate-200/70 p-1.5 rounded-2xl focus-within:border-indigo-300 focus-within:ring-2 focus-within:ring-indigo-100 focus-within:bg-white transition-all">
+                                    <textarea
+                                        rows={4}
                                         value={newComment}
                                         onChange={e => setNewComment(e.target.value)}
-                                        onKeyDown={(e) => { if (e.key === 'Enter') handlePostComment(); }}
-                                        placeholder="Add a comment..."
-                                        className="flex-1 bg-transparent px-3 py-2 text-sm outline-none"
+                                        onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (!isCommenting) handlePostComment(); } }}
+                                        placeholder="Add a comment... (Shift+Enter for a new line)"
+                                        className="flex-1 bg-transparent px-3 py-2 text-sm outline-none resize-y min-h-[96px] max-h-[240px]"
                                     />
                                     <button
                                         onClick={handlePostComment}
                                         disabled={!newComment.trim() || isCommenting}
-                                        className="bg-gradient-to-r from-indigo-700 to-purple-800 hover:from-indigo-800 hover:to-purple-900 disabled:from-slate-300 disabled:to-slate-300 disabled:cursor-not-allowed text-white px-5 rounded-xl text-sm font-display font-semibold tracking-wide shadow-sm transition-all cursor-pointer"
+                                        className="bg-gradient-to-r from-indigo-700 to-purple-800 hover:from-indigo-800 hover:to-purple-900 disabled:from-slate-300 disabled:to-slate-300 disabled:cursor-not-allowed text-white px-5 py-2.5 rounded-xl text-sm font-display font-semibold tracking-wide shadow-sm transition-all cursor-pointer"
                                     >
                                         {isCommenting ? "Sending..." : "Send"}
                                     </button>

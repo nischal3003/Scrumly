@@ -189,7 +189,7 @@ export function Dashboard({ tasks = [], sprints = [], employees = [], selectedPr
                                     <p className="text-white/70 text-sm leading-relaxed max-w-xl m-0">{activeSprint.goal}</p>
                                 )}
                                 <div className="flex items-center gap-6 mt-6 flex-wrap">
-                                    <HeroStat label="Tasks done" value={`${stats.done.length}/${stats.sprintTasks.length}`} />
+                                    <HeroStat label="Tasks completed" value={`${stats.done.length}/${stats.sprintTasks.length}`} />
                                     <HeroStat label="Points burned" value={`${stats.burnedPoints}/${stats.totalPoints}`} />
                                     {sprintLeft != null && (
                                         <HeroStat
@@ -227,7 +227,7 @@ export function Dashboard({ tasks = [], sprints = [], employees = [], selectedPr
                 <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
                     <StatCard
                         index={0}
-                        title="Done"
+                        title="Completed"
                         value={stats.done.length}
                         sub={`${stats.sprintTasks.length} in sprint`}
                         tone="emerald"
@@ -280,7 +280,7 @@ export function Dashboard({ tasks = [], sprints = [], employees = [], selectedPr
                     <SectionCard index={0} title="Status breakdown" subtitle={`${stats.projectTasks.length} tasks`}>
                         <DonutChart data={stats.statusCounts} config={STATUS_CONFIG} onSegmentClick={(s) => handleStatClick(`status:${s}`)} />
                     </SectionCard>
-                    <SectionCard index={1} title="Item types" subtitle="distribution">
+                    <SectionCard index={1} title="Task types" subtitle="distribution">
                         <DonutChart data={stats.typeCounts} config={TASK_TYPE_CONFIG} onSegmentClick={(t) => handleStatClick(`type:${t}`)} />
                     </SectionCard>
                     <SectionCard index={2} title="Sprint velocity" subtitle={completedSprints.length > 0 ? `last ${completedSprints.length}` : 'no history'}>
@@ -375,7 +375,7 @@ function ActiveSprintCard({ sprint, tasks, compact, mounted, onOpenBoard, index 
                         <p className="text-white/70 text-sm leading-relaxed max-w-xl m-0 mb-2">{sprint.goal}</p>
                     )}
                     <div className={`flex items-center ${compact ? 'gap-4 mt-4' : 'gap-6 mt-6'} flex-wrap`}>
-                        <HeroStat compact={compact} label="Tasks done" value={`${done.length}/${sprintTasks.length}`} />
+                        <HeroStat compact={compact} label="Tasks completed" value={`${done.length}/${sprintTasks.length}`} />
                         <HeroStat compact={compact} label="Points" value={`${burned}/${total}`} />
                         {left != null && (
                             <HeroStat
@@ -443,7 +443,7 @@ function RingProgress({ value, mounted, size = 160 }) {
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
                 <div className={`${size < 140 ? 'text-2xl' : 'text-3xl'} font-semibold tracking-tight tabular-nums`}>{value}%</div>
-                <div className="text-[10px] font-semibold uppercase tracking-widest text-white/60 mt-1">Complete</div>
+                <div className="text-[10px] font-semibold uppercase tracking-widest text-white/60 mt-1">Completed</div>
             </div>
         </div>
     );
