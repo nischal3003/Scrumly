@@ -167,8 +167,8 @@ export function TaskDetailPanel({ task, projects, employees = [], users = [], on
         <div className="w-full h-full bg-white flex flex-col font-sans text-slate-800 overflow-hidden fade-in">
             {/* 1. TOP HEADER */}
             <div className="relative h-16 bg-gradient-to-r from-indigo-800 via-indigo-900 to-purple-900 flex items-center justify-between px-6 text-white shrink-0 shadow-[0_4px_18px_-8px_rgba(49,46,129,0.45)] z-10 overflow-hidden">
-                <div className="relative flex items-center gap-3 min-w-0">
-                    <div className="flex items-center gap-2 bg-white/10 backdrop-blur-sm border border-white/15 rounded-lg px-2.5 py-1">
+                <div className="relative flex items-center gap-3 min-w-0 flex-1">
+                    <div className="hidden xl:flex shrink-0 items-center gap-2 bg-white/10 backdrop-blur-sm border border-white/15 rounded-lg px-2.5 py-1">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="#fbbf24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
                         <span className="font-display font-semibold text-xs tracking-widest uppercase">{task.name}</span>
                     </div>
@@ -196,14 +196,14 @@ export function TaskDetailPanel({ task, projects, employees = [], users = [], on
                         <h2
                             onClick={() => can.task.write && setIsEditingSubject(true)}
                             title={can.task.write ? "Click to edit" : undefined}
-                            className="font-display text-lg font-semibold m-0 tracking-tight overflow-hidden text-ellipsis whitespace-nowrap max-w-[480px] cursor-text px-2 py-1 rounded-lg hover:bg-white/10 transition-colors"
+                            className="font-display text-lg font-semibold m-0 tracking-tight overflow-hidden text-ellipsis whitespace-nowrap min-w-0 cursor-text px-2 py-1 rounded-lg hover:bg-white/10 transition-colors"
                         >
                             {task.subject}
                         </h2>
                     )}
                 </div>
-                <div className="relative flex items-center gap-3">
-                    <div className="flex items-center gap-2 bg-white/10 backdrop-blur-sm border border-white/15 rounded-full pl-3 pr-3.5 py-1">
+                <div className="relative flex items-center gap-2 shrink-0 pl-3">
+                    <div className="hidden 2xl:flex items-center gap-2 bg-white/10 backdrop-blur-sm border border-white/15 rounded-full pl-3 pr-3.5 py-1">
                         <div className="relative w-20 h-1.5 bg-white/20 rounded-full overflow-hidden">
                             <div className="absolute top-0 left-0 h-full bg-gradient-to-r from-emerald-300 to-emerald-500 transition-all duration-500 ease-out" style={{ width: `${progressPct}%` }} />
                         </div>

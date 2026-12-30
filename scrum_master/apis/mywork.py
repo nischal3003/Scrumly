@@ -45,15 +45,20 @@ def get_my_work():
 	for task in tasks:
 		task.project_name = names.get(task.project) or task.project
 
-	hours_today = frappe.get_all(
-		timesheet.LOG, filters={"user": user, "date": today()}, pluck="hours"
+	today_logs = frappe.get_all(
+		timesheet.LOG,
+		filters={"user": user, "date": today()},
+		fields=["name", "task_subject", "hours", "description"],
+		order_by="creation desc",
+		limit_page_length=0,
 	)
 	return {
 		"user": user,
 		"full_name": frappe.utils.get_fullname(user),
 		"tasks": tasks,
 		"projects": projects,
-		"hours_today": sum(flt(h) for h in hours_today),
+		"hours_today": sum(flt(log.hours) for log in today_logs),
+		"today_logs": today_logs,
 		"needs_upload_tick": frappe.get_meta("Task").has_field(UPLOAD_FIELD),
 		"is_manager": is_time_manager(),
 	}

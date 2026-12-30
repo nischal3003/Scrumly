@@ -32,9 +32,12 @@ const SPRINT_LIMIT = 1000;
 
 const SidebarIcon = ({ icon, tooltip, onClick, active }) => (
     <Tooltip text={tooltip} position="right">
-        <div
+        <button
+            type="button"
             onClick={onClick}
-            className={`w-11 h-11 flex items-center justify-center rounded-xl cursor-pointer transition-all duration-300 relative group ${
+            aria-label={tooltip}
+            aria-current={active ? "page" : undefined}
+            className={`border-none bg-transparent p-0 w-11 h-11 flex items-center justify-center rounded-xl cursor-pointer transition-all duration-300 relative group ${
                 active
                     ? 'bg-gradient-to-br from-indigo-700 to-purple-800 text-white shadow-md ring-1 ring-white/10'
                     : 'text-slate-500 hover:bg-slate-800/70 hover:text-white'
@@ -43,7 +46,7 @@ const SidebarIcon = ({ icon, tooltip, onClick, active }) => (
             {icon}
             {active && <div className="absolute -left-3 w-1 h-7 bg-gradient-to-b from-indigo-400 to-purple-500 rounded-r-full" />}
             {!active && <div className="absolute -left-3 w-1 h-0 bg-indigo-400/50 rounded-r-full transition-all duration-300 group-hover:h-5" />}
-        </div>
+        </button>
     </Tooltip>
 );
 
@@ -56,6 +59,7 @@ export default function ScrumBoard() {
     const [openTaskIds, setOpenTaskIds] = useState([]);
     const [activeTaskId, setActiveTaskId] = useState(null);
     const [search, setSearch] = useState("");
+    const [searchOpen, setSearchOpen] = useState(false);
     const [viewMode, setViewMode] = useState("mywork");
     const [showAll, setShowAll] = useState(false);
     const { data: myWorkData, mutate: reloadMyWork } = useFrappeGetCall('scrum_master.apis.mywork.get_my_work');
@@ -337,6 +341,12 @@ export default function ScrumBoard() {
         });
     };
 
+    const searchResults = search.trim() ? (frappeTasks || []).filter(t => matchesSearch(t, search)).slice(0, 8) : [];
+    const openResult = (task) => {
+        handleOpenTask(task.name);
+        setSearchOpen(false);
+    };
+
     const projectsMap = useMemo(() => {
         const map = {};
         if (Array.isArray(frappeProjects)) {
@@ -376,9 +386,13 @@ export default function ScrumBoard() {
     return (
         <div className="flex h-screen bg-slate-50 overflow-hidden font-sans">
             <div className="w-[76px] bg-[#0b0f24] flex flex-col items-center py-5 gap-6 z-50 shrink-0 border-r border-[#161b3a]">
-                <Tooltip text={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} position="right">
+                <Tooltip text={viewMode === "mywork" ? "Projects are hidden on this screen" : sidebarCollapsed ? "Show projects" : "Hide projects"} position="right">
                     <div
                         onClick={() => setSidebarCollapsed(v => !v)}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={sidebarCollapsed ? "Show projects" : "Hide projects"}
+                        onKeyDown={(e) => { if (e.key === 'Enter') setSidebarCollapsed(v => !v); }}
                         className="relative w-11 h-11 rounded-xl bg-gradient-to-br from-indigo-700 to-purple-800 flex items-center justify-center cursor-pointer shadow-md ring-1 ring-white/10 group hover:scale-105 active:scale-95 transition-transform"
                     >
                         <svg width="22" height="22" viewBox="0 0 24 24" fill="white" className={`relative z-10 transition-transform duration-500 ease-[cubic-bezier(0.34,1.4,0.64,1)] ${sidebarCollapsed ? 'rotate-180' : 'rotate-0'}`}>
@@ -575,15 +589,37 @@ export default function ScrumBoard() {
             </div>
 
             <div className="flex-1 flex flex-col min-w-0 h-full">
-                <div className="h-14 bg-white border-b border-slate-200 flex items-center px-8 justify-between shrink-0">
-                    <div className="flex h-full gap-8">
+                <div className="h-14 bg-white border-b border-slate-200 flex items-center px-4 lg:px-8 gap-4 justify-between shrink-0">
+                    <div className="flex h-full gap-4 xl:gap-8 min-w-0 overflow-x-auto no-scrollbar">
                         {[["mywork", "My Work"], ...(simple ? [] : [["dashboard", "Dashboard"], ["backlog", "Backlog"], ["sprints", "Sprints"], ["board", "Board"]]), ["timesheet", "Timesheet"]].map(([v, label]) => (
-                            <button key={v} onClick={() => setViewMode(v)} className={`relative h-full px-1 text-xs font-black uppercase tracking-widest font-display transition-all ${viewMode === v ? 'text-indigo-600' : 'text-slate-400 hover:text-slate-600'}`}>{label}{viewMode === v && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-600 rounded-t-full shadow-[0_-2px_10px_#6366f1]" />}</button>
+                            <button key={v} onClick={() => setViewMode(v)} className={`relative h-full shrink-0 whitespace-nowrap px-1 text-xs font-black uppercase tracking-widest font-display transition-all ${viewMode === v ? 'text-indigo-600' : 'text-slate-400 hover:text-slate-600'}`}>{label}{viewMode === v && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-600 rounded-t-full shadow-[0_-2px_10px_#6366f1]" />}</button>
                         ))}
                     </div>
-                    <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-2 lg:gap-4 shrink-0">
                         {isMember && <button onClick={() => { if (showAll) setViewMode('mywork'); setShowAll(v => !v); }} className="bg-transparent border-none text-xs font-semibold text-slate-500 hover:text-indigo-600 cursor-pointer">{showAll ? "Simple view" : "Show full board"}</button>}
-                        <input type="text" placeholder="Search..." value={search} onChange={(e) => setSearch(e.target.value)} className="bg-slate-100 border-none rounded-full px-4 py-1.5 text-xs w-48 focus:w-64 transition-all focus:ring-2 focus:ring-indigo-500/20" />
+                        <div className="relative">
+                            <input type="text" placeholder="Search tasks..." aria-label="Search tasks" value={search}
+                                onChange={(e) => { setSearch(e.target.value); setSearchOpen(true); }}
+                                onFocus={() => setSearchOpen(true)}
+                                onBlur={() => setSearchOpen(false)}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter' && searchResults[0]) openResult(searchResults[0]);
+                                    else if (e.key === 'Escape') setSearchOpen(false);
+                                }}
+                                className="bg-slate-100 border-none rounded-full px-4 py-1.5 text-xs w-32 lg:w-48 lg:focus:w-64 transition-all focus:ring-2 focus:ring-indigo-500/20" />
+                            {searchOpen && search.trim() && (
+                                <div className="absolute right-0 top-full mt-2 w-72 max-h-80 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-xl z-50 py-1">
+                                    {searchResults.map(t => (
+                                        // Mouse down, so the choice lands before the box loses focus.
+                                        <button key={t.name} onMouseDown={(e) => { e.preventDefault(); openResult(t); }} className="block w-full text-left px-4 py-2 bg-transparent border-none cursor-pointer hover:bg-slate-50">
+                                            <span className="block text-sm text-slate-800 truncate">{t.subject}</span>
+                                            <span className="block text-[11px] text-slate-400">{t.name}</span>
+                                        </button>
+                                    ))}
+                                    {searchResults.length === 0 && <div className="px-4 py-3 text-sm text-slate-500">No tasks found.</div>}
+                                </div>
+                            )}
+                        </div>
                         <TimerChip onOpenTask={handleOpenTask} />
                         <NotificationBell
                             currentUser={currentUser}
@@ -596,15 +632,16 @@ export default function ScrumBoard() {
                     </div>
                 </div>
 
+                <h1 className="sr-only">{{ mywork: "My Work", timesheet: "Timesheet", dashboard: "Dashboard", backlog: "Backlog", sprints: "Sprints", board: "Board", profile: "Profile" }[viewMode] || "Tasks"}</h1>
                 <div className="flex-1 overflow-hidden flex h-full">
                     <div className={`flex-1 flex flex-col overflow-hidden h-full ${selectedTask ? 'w-1/2' : 'w-full'}`}>
                         {viewMode === "dashboard" && <Dashboard tasks={frappeTasks} sprints={frappeSprints} employees={employees} selectedProject={selectedProject} currentUser={currentUser} setViewMode={setViewMode} setSearch={setSearch} />}
-                        {viewMode === "profile" && <Profile currentUser={currentUser} tasks={frappeTasks} sprints={frappeSprints} projects={frappeProjects} setViewMode={setViewMode} setSearch={setSearch} />}
+                        {viewMode === "profile" && <Profile currentUser={currentUser} tasks={allTasks || []} sprints={frappeSprints} projects={allProjects || []} setViewMode={setViewMode} setSearch={setSearch} />}
                         {(viewMode === "backlog" || viewMode === "sprints" || viewMode === "all") && (
                             <SprintsList selectedProject={selectedProject} tasks={sprintListTasks} sprints={frappeSprints} onReloadSprints={reloadSprints} onReloadTasks={() => reloadTasks()} onNewSprint={() => setIsNewSprintOpen(true)} onNewTask={handleNewTask} onStart={handleStartSprint} onComplete={handleCompleteSprint} onDeleteSprint={handleDeleteSprint} viewMode={viewMode} setViewMode={setViewMode} onSelectTask={handleOpenTask} />
                         )}
                         {viewMode === "mywork" && <MyWork canCreate={can.task.create} onOpenTask={handleOpenTask} onChanged={reloadTasks} />}
-                        {viewMode === "timesheet" && <Timesheet onOpenTask={handleOpenTask} />}
+                        {viewMode === "timesheet" && <Timesheet onOpenTask={handleOpenTask} onAddTime={() => setViewMode("mywork")} />}
                         {viewMode === "board" && (
                             <div className="flex-1 flex flex-col h-full min-h-0">
                                 <div className="flex items-center justify-between px-6 pt-4 pb-2 bg-[#f1f5f9] shrink-0">
@@ -721,7 +758,7 @@ export default function ScrumBoard() {
 
 function LocalNewTaskModal({ project, projects = [], companies = [], lane, sprints = [], onClose, onTaskCreated }) {
     const [subject, setSubject] = useState("");
-    const [selectedProjectId, setSelectedProjectId] = useState(project || (projects?.[0]?.name || ""));
+    const [selectedProjectId, setSelectedProjectId] = useState(project || "");
     const [selectedCompany, setSelectedCompany] = useState(companies?.[0]?.name || "");
     const [openDate, setOpenDate] = useState(localDate());
     const { createDoc, isLoading } = useFrappeCreateDoc();
@@ -771,12 +808,12 @@ function LocalNewTaskModal({ project, projects = [], companies = [], lane, sprin
             <div className="flex flex-col gap-4 p-1">
                 <div>
                     <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-1.5">Task name *</label>
-                    <input autoFocus value={subject} onChange={e => setSubject(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleCreate()} placeholder="e.g. Design homepage layout" className="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm font-bold bg-slate-50 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all outline-none" />
+                    <input autoFocus required value={subject} onChange={e => setSubject(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleCreate()} placeholder="e.g. Design homepage layout" className="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm font-bold bg-slate-50 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all outline-none" />
                 </div>
 
                 <div>
                     <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-1.5">Project *</label>
-                    <select value={selectedProjectId} onChange={e => setSelectedProjectId(e.target.value)} className="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm font-bold bg-slate-50 outline-none cursor-pointer">
+                    <select required value={selectedProjectId} onChange={e => setSelectedProjectId(e.target.value)} className="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm font-bold bg-slate-50 outline-none cursor-pointer">
                         <option value="" disabled>Select project</option>
                         {projects.map(p => <option key={p.name} value={p.name}>{p.project_name || p.name}</option>)}
                     </select>
@@ -784,7 +821,7 @@ function LocalNewTaskModal({ project, projects = [], companies = [], lane, sprin
 
                 <div>
                     <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-1.5">Open Date *</label>
-                    <input type="date" value={openDate} onChange={e => setOpenDate(e.target.value)} className="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm font-bold bg-slate-50 outline-none" />
+                    <input type="date" required max={localDate()} value={openDate} onChange={e => setOpenDate(e.target.value)} className="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm font-bold bg-slate-50 outline-none" />
                 </div>
 
                 {companies.length > 0 && (
