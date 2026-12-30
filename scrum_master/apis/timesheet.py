@@ -173,10 +173,26 @@ def _can_approve(log):
 
 
 @frappe.whitelist()
-def get_my_week(date=None):
+def get_week(date=None):
+	"""One week of entries. Managers and Viewers see everyone, others only their own."""
 	start = _week_start(date or today())
-	logs = _logs({"user": frappe.session.user, "date": ["between", [start, add_days(start, 6)]]})
-	return {"week_start": str(start), "logs": logs}
+	filters = {"date": ["between", [start, add_days(start, 6)]]}
+	everyone = is_time_manager() or "Scrum Viewer" in frappe.get_roles()
+	if not everyone:
+		filters["user"] = frappe.session.user
+	logs = _logs(filters)
+	projects = {row.project for row in logs if row.project}
+	names = dict(
+		frappe.get_all(
+			"Project",
+			filters={"name": ["in", list(projects)]},
+			fields=["name", "project_name"],
+			as_list=True,
+		)
+	) if projects else {}
+	for row in logs:
+		row.project_name = names.get(row.project) or row.project
+	return {"week_start": str(start), "logs": logs, "everyone": everyone}
 
 
 @frappe.whitelist()

@@ -17,6 +17,7 @@ import { Dashboard } from "./Dashboard";
 import { Profile } from "./Profile";
 import { Timesheet } from "./Timesheet";
 import { TimerChip } from "./TimerChip";
+import { MyWork } from "./MyWork";
 import { useToast } from "../../components/ui/Toast";
 import { serverError } from "../../utils/serverError";
 import { matchesSearch } from "../../utils/taskSearch";
@@ -55,7 +56,12 @@ export default function ScrumBoard() {
     const [openTaskIds, setOpenTaskIds] = useState([]);
     const [activeTaskId, setActiveTaskId] = useState(null);
     const [search, setSearch] = useState("");
-    const [viewMode, setViewMode] = useState("dashboard");
+    const [viewMode, setViewMode] = useState("mywork");
+    const [showAll, setShowAll] = useState(false);
+    const { data: myWorkData, mutate: reloadMyWork } = useFrappeGetCall('scrum_master.apis.mywork.get_my_work');
+    const isMember = myWorkData?.message?.is_manager === false;
+    // Team members get two screens unless they ask for the rest.
+    const simple = isMember && !showAll;
     const [isNewSprintOpen, setIsNewSprintOpen] = useState(false);
     const [isNewProjectOpen, setIsNewProjectOpen] = useState(false);
     const [confirmConfig, setConfirmConfig] = useState(null);
@@ -78,11 +84,11 @@ export default function ScrumBoard() {
         localStorage.setItem('scrum_sidebar_collapsed', JSON.stringify(sidebarCollapsed));
     }, [sidebarCollapsed]);
 
-    const { data: frappeProjects = [], mutate: reloadProjects } = useFrappeGetDocList('Project', { fields: ['name', 'project_name', 'status'], limit: PROJECT_LIMIT });
+    const { data: allProjects = [], mutate: reloadProjects } = useFrappeGetDocList('Project', { fields: ['name', 'project_name', 'status'], limit: PROJECT_LIMIT });
     const { data: deletableData, mutate: reloadDeletable } = useFrappeGetCall('scrum_master.apis.api.get_deletable_projects');
     const deletableProjects = deletableData?.message || [];
     const { data: frappeCompanies = [] } = useFrappeGetDocList('Company', { fields: ['name', 'company_name'], limit: 10 });
-    const { data: frappeSprints = [], mutate: reloadSprints } = useFrappeGetDocList('Sprint', {
+    const { data: allSprints = [], mutate: reloadSprints } = useFrappeGetDocList('Sprint', {
         fields: ['name', 'sprint_name', 'status', 'project', 'start_date', 'end_date', 'capacity_points', 'committed_points_snapshot', 'goal'],
         filters: selectedProject !== "all" ? [['project', '=', selectedProject]] : [],
         limit: SPRINT_LIMIT,
@@ -101,7 +107,7 @@ export default function ScrumBoard() {
         return list;
     }, [employeeData, userData, assigneeData]);
 
-    const { data: frappeTasks = [], mutate: reloadTasks } = useFrappeGetDocList('Task', {
+    const { data: allTasks = [], mutate: reloadTasks } = useFrappeGetDocList('Task', {
         fields: ['name', 'subject', 'project', 'status', 'priority', 'task_weight', 'owner', 'modified_by', 'exp_start_date', 'exp_end_date', 'parent_task', 'description', '_user_tags', 'custom_sprint', 'custom_board', 'custom_board_column', 'employee', 'custom_assignee', 'type', 'is_group', 'modified', 'creation'],
         limit: TASK_LIMIT
     });
@@ -111,7 +117,13 @@ export default function ScrumBoard() {
         limit: 200,
         orderBy: { field: 'modified', order: 'desc' }
     });
-    const listIsFull = frappeTasks?.length >= TASK_LIMIT || frappeProjects?.length >= PROJECT_LIMIT || frappeSprints?.length >= SPRINT_LIMIT;
+    // Completed and cancelled projects are not shown, nor are their tasks and sprints.
+    const closedProjects = useMemo(() => new Set((allProjects || []).filter(p => ['Completed', 'Cancelled'].includes(p.status)).map(p => p.name)), [allProjects]);
+    const frappeProjects = useMemo(() => (allProjects || []).filter(p => !closedProjects.has(p.name)), [allProjects, closedProjects]);
+    const frappeSprints = useMemo(() => (allSprints || []).filter(s => !closedProjects.has(s.project)), [allSprints, closedProjects]);
+    const frappeTasks = useMemo(() => (allTasks || []).filter(t => !closedProjects.has(t.project)), [allTasks, closedProjects]);
+
+    const listIsFull = allTasks?.length >= TASK_LIMIT || allProjects?.length >= PROJECT_LIMIT || allSprints?.length >= SPRINT_LIMIT;
     useEffect(() => {
         if (listIsFull) toast.warn("There is too much data to load at once, so some items are not shown.");
     }, [listIsFull]);
@@ -149,12 +161,12 @@ export default function ScrumBoard() {
         }
     };
 
-    const openTasks = useMemo(() => openTaskIds.map(id => frappeTasks.find(t => t.name === id) || { name: id, subject: "Loading..." }), [openTaskIds, frappeTasks]);
+    const openTasks = useMemo(() => openTaskIds.map(id => (allTasks || []).find(t => t.name === id) || { name: id, subject: "Loading..." }), [openTaskIds, allTasks]);
     const selectedTask = openTasks.find(t => t.name === activeTaskId) || null;
 
     const handleOpenTask = (taskOrId) => {
         const id = typeof taskOrId === 'string' ? taskOrId : taskOrId.name;
-        setOpenTaskIds(prev => prev.includes(id) ? prev : [...prev, id]);
+        setOpenTaskIds([id]);
         setActiveTaskId(id);
     };
 
@@ -381,15 +393,18 @@ export default function ScrumBoard() {
                 <div className="w-8 h-px bg-slate-800" />
 
                 <div className="flex flex-col gap-3">
+                    <SidebarIcon active={viewMode === 'mywork'} onClick={() => setViewMode('mywork')} icon={<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>} tooltip="My Work" />
+                    {!simple && <>
                     <SidebarIcon active={viewMode === 'dashboard'} onClick={() => setViewMode('dashboard')} icon={<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>} tooltip="Dashboard" />
                     <SidebarIcon active={viewMode === 'board'} onClick={() => setViewMode('board')} icon={<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>} tooltip="Board" />
                     <SidebarIcon active={viewMode === 'backlog'} onClick={() => setViewMode('backlog')} icon={<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>} tooltip="Backlog" />
                     <SidebarIcon active={viewMode === 'sprints'} onClick={() => setViewMode('sprints')} icon={<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path></svg>} tooltip="Sprints" />
+                    </>}
                     <SidebarIcon active={viewMode === 'timesheet'} onClick={() => setViewMode('timesheet')} icon={<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>} tooltip="Timesheet" />
                 </div>
 
                 <div className="mt-auto flex flex-col items-center gap-3">
-                    {can.task.create && <Tooltip text="New Task" position="right">
+                    {!simple && can.task.create && <Tooltip text="New Task" position="right">
                         <button onClick={() => setIsNewTaskOpen(true)} className="w-10 h-10 rounded-xl bg-slate-800/60 hover:bg-slate-700 text-slate-400 hover:text-white border-none cursor-pointer transition-all flex items-center justify-center">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                         </button>
@@ -397,10 +412,10 @@ export default function ScrumBoard() {
                 </div>
             </div>
 
-            <div className={`${sidebarCollapsed ? 'w-0 opacity-0 pointer-events-none border-r-0' : 'w-72 opacity-100 border-r'} bg-gradient-to-b from-[#0b0f24] via-[#101533] to-[#0a0e22] flex flex-col border-[#1a2147]/70 shrink-0 overflow-hidden transition-[width,opacity] duration-300 ease-out`}>
+            <div className={`${sidebarCollapsed || viewMode === 'mywork' ? 'w-0 opacity-0 pointer-events-none border-r-0' : 'w-72 opacity-100 border-r'} bg-gradient-to-b from-[#0b0f24] via-[#101533] to-[#0a0e22] flex flex-col border-[#1a2147]/70 shrink-0 overflow-hidden transition-[width,opacity] duration-300 ease-out`}>
                 <div className="px-5 pt-6 pb-4 flex items-center justify-between shrink-0">
                     <div>
-                        <h2 className="font-display text-base font-semibold text-white tracking-tight leading-none m-0">Workspaces</h2>
+                        <h2 className="font-display text-base font-semibold text-white tracking-tight leading-none m-0">Projects</h2>
                         <span className="text-[10px] font-display font-semibold uppercase tracking-widest text-slate-500 mt-2 block">{(frappeProjects || []).length} project{(frappeProjects || []).length === 1 ? '' : 's'}</span>
                     </div>
                     {can.project.create && <Tooltip text="New project" position="bottom">
@@ -562,11 +577,12 @@ export default function ScrumBoard() {
             <div className="flex-1 flex flex-col min-w-0 h-full">
                 <div className="h-14 bg-white border-b border-slate-200 flex items-center px-8 justify-between shrink-0">
                     <div className="flex h-full gap-8">
-                        {[["dashboard", "Dashboard"], ["backlog", "Backlog"], ["sprints", "Sprints"], ["board", "Board"], ["timesheet", "Timesheet"]].map(([v, label]) => (
+                        {[["mywork", "My Work"], ...(simple ? [] : [["dashboard", "Dashboard"], ["backlog", "Backlog"], ["sprints", "Sprints"], ["board", "Board"]]), ["timesheet", "Timesheet"]].map(([v, label]) => (
                             <button key={v} onClick={() => setViewMode(v)} className={`relative h-full px-1 text-xs font-black uppercase tracking-widest font-display transition-all ${viewMode === v ? 'text-indigo-600' : 'text-slate-400 hover:text-slate-600'}`}>{label}{viewMode === v && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-600 rounded-t-full shadow-[0_-2px_10px_#6366f1]" />}</button>
                         ))}
                     </div>
                     <div className="flex items-center gap-4">
+                        {isMember && <button onClick={() => { if (showAll) setViewMode('mywork'); setShowAll(v => !v); }} className="bg-transparent border-none text-xs font-semibold text-slate-500 hover:text-indigo-600 cursor-pointer">{showAll ? "Simple view" : "Show full board"}</button>}
                         <input type="text" placeholder="Search..." value={search} onChange={(e) => setSearch(e.target.value)} className="bg-slate-100 border-none rounded-full px-4 py-1.5 text-xs w-48 focus:w-64 transition-all focus:ring-2 focus:ring-indigo-500/20" />
                         <TimerChip onOpenTask={handleOpenTask} />
                         <NotificationBell
@@ -587,6 +603,7 @@ export default function ScrumBoard() {
                         {(viewMode === "backlog" || viewMode === "sprints" || viewMode === "all") && (
                             <SprintsList selectedProject={selectedProject} tasks={sprintListTasks} sprints={frappeSprints} onReloadSprints={reloadSprints} onReloadTasks={() => reloadTasks()} onNewSprint={() => setIsNewSprintOpen(true)} onNewTask={handleNewTask} onStart={handleStartSprint} onComplete={handleCompleteSprint} onDeleteSprint={handleDeleteSprint} viewMode={viewMode} setViewMode={setViewMode} onSelectTask={handleOpenTask} />
                         )}
+                        {viewMode === "mywork" && <MyWork canCreate={can.task.create} onOpenTask={handleOpenTask} onChanged={reloadTasks} />}
                         {viewMode === "timesheet" && <Timesheet onOpenTask={handleOpenTask} />}
                         {viewMode === "board" && (
                             <div className="flex-1 flex flex-col h-full min-h-0">
@@ -622,12 +639,13 @@ export default function ScrumBoard() {
                     {selectedTask && (
                         <div className="w-1/2 border-l border-slate-200 bg-white overflow-y-auto animate-slide-up shadow-2xl z-10">
                             <TaskDetailPanel
+                                key={selectedTask.name}
                                 task={selectedTask}
-                                projects={frappeProjects}
+                                projects={(allProjects || []).filter(p => !closedProjects.has(p.name) || p.name === selectedTask.project)}
                                 employees={employees}
                                 users={users}
                                 onClose={() => handleCloseTask(selectedTask.name)}
-                                onTaskUpdated={() => reloadTasks()}
+                                onTaskUpdated={() => { reloadTasks(); reloadMyWork(); }}
                                 onStatusChange={handleStatusChange}
                                 onTaskDeleted={() => { reloadTasks(); handleCloseTask(selectedTask.name); }}
                                 onOpenSubtask={(t) => handleOpenTask(t)}
@@ -752,7 +770,7 @@ function LocalNewTaskModal({ project, projects = [], companies = [], lane, sprin
         <Modal title="Create New Task" onClose={onClose}>
             <div className="flex flex-col gap-4 p-1">
                 <div>
-                    <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-1.5">Subject *</label>
+                    <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-1.5">Task name *</label>
                     <input autoFocus value={subject} onChange={e => setSubject(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleCreate()} placeholder="e.g. Design homepage layout" className="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm font-bold bg-slate-50 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all outline-none" />
                 </div>
 

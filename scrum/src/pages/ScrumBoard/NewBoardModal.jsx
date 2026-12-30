@@ -31,7 +31,7 @@ export function NewBoardModal({ project, projects = [], onClose, onBoardCreated,
         : [
               { label: "To Do", color: DEFAULT_COLORS[0], column_id: "" },
               { label: "In Progress", color: DEFAULT_COLORS[2], column_id: "" },
-              { label: "Done", color: DEFAULT_COLORS[3], column_id: "" },
+              { label: "Completed", color: DEFAULT_COLORS[3], column_id: "" },
           ];
 
     const [name, setName] = useState(isEdit ? (board.board_name || board.name || "") : "");

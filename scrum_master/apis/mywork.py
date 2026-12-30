@@ -1,0 +1,101 @@
+"""The simple "My Work" screen: add a task with its time, log time, mark done."""
+
+import frappe
+from frappe import _
+from frappe.utils import cint, flt, today
+
+from scrum_master.apis import timesheet
+from scrum_master.apis.api import get_assignable_users
+from scrum_master.permissions import is_time_manager
+
+CLOSED = ("Completed", "Cancelled", "Template")
+UPLOAD_FIELD = "files_or_code_been_uploaded_on_teams_or_github"
+
+
+@frappe.whitelist()
+def get_my_work():
+	user = frappe.session.user
+	projects = frappe.get_list(
+		"Project",
+		filters={"status": ["not in", ["Completed", "Cancelled"]]},
+		fields=["name", "project_name"],
+		order_by="project_name asc",
+		limit_page_length=0,
+	)
+	names = {p.name: p.project_name for p in projects}
+	closed_projects = set(
+		frappe.get_all("Project", filters={"status": ["in", ["Completed", "Cancelled"]]}, pluck="name")
+	)
+
+	fields = ["name", "subject", "project", "status", "modified"]
+	open_task = {"status": ["not in", CLOSED]}
+	tasks = frappe.get_list(
+		"Task", filters={**open_task, "custom_assignee": user}, fields=fields, limit_page_length=0
+	)
+	# Tasks the user created and did not give to anyone.
+	tasks += frappe.get_list(
+		"Task",
+		filters={**open_task, "owner": user, "custom_assignee": ["is", "not set"]},
+		fields=fields,
+		limit_page_length=0,
+	)
+	tasks = sorted(
+		(t for t in tasks if t.project not in closed_projects), key=lambda t: t.modified, reverse=True
+	)
+	for task in tasks:
+		task.project_name = names.get(task.project) or task.project
+
+	hours_today = frappe.get_all(
+		timesheet.LOG, filters={"user": user, "date": today()}, pluck="hours"
+	)
+	return {
+		"user": user,
+		"full_name": frappe.utils.get_fullname(user),
+		"tasks": tasks,
+		"projects": projects,
+		"hours_today": sum(flt(h) for h in hours_today),
+		"needs_upload_tick": frappe.get_meta("Task").has_field(UPLOAD_FIELD),
+		"is_manager": is_time_manager(),
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def add_task(project, subject, date=None, hours=None, description=None, details=None, assignee=None):
+	"""Create a task, for the current user unless an assignee is given, and log time on it.
+
+	details is the task's own description; description is the note on the time entry.
+
+	If logging fails the request is rolled back, so no half-made task is left.
+	"""
+	subject = (subject or "").strip()
+	if not subject:
+		frappe.throw(_("Enter the task."))
+	if not project:
+		frappe.throw(_("Choose a project."))
+	assignee = assignee or frappe.session.user
+	if assignee != frappe.session.user and assignee not in [u.name for u in get_assignable_users()]:
+		frappe.throw(_("This person cannot be given tasks."))
+	task = frappe.get_doc(
+		{
+			"doctype": "Task",
+			"subject": subject,
+			"description": (details or "").strip(),
+			"project": project,
+			"company": frappe.db.get_value("Project", project, "company"),
+			"custom_assignee": assignee,
+		}
+	).insert()
+	if flt(hours):
+		timesheet.log_time(task.name, date or today(), hours, description)
+	return task.name
+
+
+@frappe.whitelist(methods=["POST"])
+def complete_task(task, uploaded=0):
+	doc = frappe.get_doc("Task", task)
+	if doc.meta.has_field(UPLOAD_FIELD):
+		if not cint(uploaded):
+			frappe.throw(_("Upload the files or code to Teams or GitHub first."))
+		doc.set(UPLOAD_FIELD, 1)
+	doc.status = "Completed"
+	doc.save()

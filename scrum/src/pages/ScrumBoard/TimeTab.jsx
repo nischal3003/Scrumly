@@ -72,8 +72,8 @@ export function TimeTab({ taskName }) {
                 <form onSubmit={handleLog} className="flex flex-wrap gap-2">
                     <input type="date" required value={date} max={localDate()} onChange={e => setDate(e.target.value)} className={INPUT} />
                     <input type="number" required min="0.02" max="24" step="any" value={hours} onChange={e => setHours(e.target.value)} placeholder="Hours" className={`${INPUT} w-24`} />
-                    <input type="text" value={note} onChange={e => setNote(e.target.value)} placeholder="What did you do?" className={`${INPUT} flex-1 min-w-[140px]`} />
-                    <button type="submit" disabled={isLogging} className="bg-indigo-600 hover:bg-indigo-700 text-white border-none rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer disabled:opacity-50">Log time</button>
+                    <textarea rows={4} value={note} onChange={e => setNote(e.target.value)} placeholder="Comments (optional)" className={`${INPUT} basis-full resize-y`} />
+                    <button type="submit" disabled={isLogging} className="ml-auto bg-indigo-600 hover:bg-indigo-700 text-white border-none rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer disabled:opacity-50">Log time</button>
                 </form>
             )}
 
@@ -82,7 +82,7 @@ export function TimeTab({ taskName }) {
                     <div key={log.name} className="flex items-center gap-3 py-2 text-sm">
                         <span className="w-16 text-slate-500">{formatDay(log.date)}</span>
                         <span className="w-16 font-semibold tabular-nums">{formatHours(log.hours)}</span>
-                        <span className="flex-1 min-w-0 truncate" title={log.description || ""}>
+                        <span className="flex-1 min-w-0 whitespace-pre-wrap break-words">
                             <span className="text-slate-800">{log.user_name || log.user}</span>
                             {log.description && <span className="text-slate-500"> · {log.description}</span>}
                         </span>
