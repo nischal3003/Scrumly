@@ -7,6 +7,12 @@ import React, { useEffect } from "react";
 export function Modal({ title, onClose, children }) {
     // Optional: Add a simple animation class via useEffect if needed, but Tailwind `animate-in` is better if we configure it.
     // We'll use custom keyframes defined in index.css
+    useEffect(() => {
+        const onKey = (e) => { if (e.key === "Escape") onClose(); };
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+    }, [onClose]);
+
     return (
         <div
             className="fixed inset-0 flex items-center justify-center z-50 fade-in"

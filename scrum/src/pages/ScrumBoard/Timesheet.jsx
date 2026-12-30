@@ -21,12 +21,14 @@ const sum = (logs) => logs.reduce((total, log) => total + log.hours, 0);
 const taskLabel = (log) => log.subject || log.task || "No task";
 const personName = (log) => log.user_name || log.user;
 
-export function Timesheet({ onOpenTask }) {
+export function Timesheet({ onOpenTask, onAddTime }) {
     const toast = useToast();
     const { timer } = useTimer();
     const [date, setDate] = useState(localDate());
-    const [person, setPerson] = useState("");
-    const { data, mutate } = useFrappeGetCall(API + "get_week", { date });
+    // Kept while moving between tabs.
+    const [person, setPersonState] = useState(() => sessionStorage.getItem("scrum_timesheet_person") || "");
+    const setPerson = (value) => { sessionStorage.setItem("scrum_timesheet_person", value); setPersonState(value); };
+    const { data, error, mutate } = useFrappeGetCall(API + "get_week", { date });
     const { data: pendingData, mutate: reloadPending } = useFrappeGetCall(API + "get_pending_approvals");
     const { call: deleteLog } = useFrappePostCall(API + "delete_time_log");
     const { call: approve, loading: approving } = useFrappePostCall(API + "approve_time_logs");
@@ -46,6 +48,16 @@ export function Timesheet({ onOpenTask }) {
         reloadPending();
     };
 
+    if (!week && error) {
+        return (
+            <div className="p-8 text-sm text-slate-600">
+                {error.httpStatus === 403 ? "You are signed out. " : `Could not load the timesheet: ${serverError(error)} `}
+                {error.httpStatus === 403
+                    ? <a href="/login?redirect-to=/scrum" className="font-semibold text-indigo-600">Log in</a>
+                    : <button onClick={() => mutate()} className="bg-transparent border-none p-0 font-semibold text-indigo-600 cursor-pointer">Try again</button>}
+            </div>
+        );
+    }
     if (!week) return <div className="p-8 text-sm text-slate-500">Loading...</div>;
 
     const weekEnd = addDays(week.week_start, 6);
@@ -59,7 +71,10 @@ export function Timesheet({ onOpenTask }) {
             <div className="flex items-center justify-between flex-wrap gap-3">
                 <div>
                     <h2 className="m-0 text-xl font-display font-semibold text-slate-800">{week.everyone ? "Team timesheet" : "My timesheet"}</h2>
-                    <div className="text-xs text-slate-500">{formatDay(week.week_start)} – {formatDay(weekEnd)} · {formatHours(sum(logs))} logged</div>
+                    <div className="text-xs text-slate-500">{formatDay(week.week_start)} – {formatDay(weekEnd, { day: "numeric", month: "short", year: "numeric" })} · {formatHours(sum(logs))} logged</div>
+                    <div className="mt-1 text-sm text-slate-600">
+                        The hours logged this week. <button onClick={onAddTime} className="bg-transparent border-none p-0 font-semibold text-indigo-600 cursor-pointer">Add a task or time</button>
+                    </div>
                 </div>
                 <div className="flex gap-2">
                     {people.length > 1 && (
@@ -105,7 +120,7 @@ export function Timesheet({ onOpenTask }) {
                             </tr>
                         ))}
                         {logs.length === 0 ? (
-                            <tr><td colSpan={7} className="text-center text-slate-500 py-8">No time logged this week. Open a task and use its Time tab.</td></tr>
+                            <tr><td colSpan={7} className="text-center text-slate-500 py-8">No time logged this week. Add it on My Work, or from a task's Time tab or timer.</td></tr>
                         ) : (
                             <tr className="border-t border-slate-300 font-semibold">
                                 <td className="py-2.5" colSpan={3}>Total</td>
@@ -119,7 +134,7 @@ export function Timesheet({ onOpenTask }) {
 
             {pending.length > 0 && (
                 <div className={CARD}>
-                    <h3 className="m-0 mb-2 text-sm font-semibold text-slate-800">Waiting for your approval</h3>
+                    <h3 className="m-0 mb-2 text-sm font-semibold text-slate-800">Waiting for your approval (all weeks)</h3>
                     {pending.map(sheet => (
                         <details key={sheet.key} className="border-t border-slate-100 py-2 text-sm">
                             <summary className="flex items-center gap-3 cursor-pointer">

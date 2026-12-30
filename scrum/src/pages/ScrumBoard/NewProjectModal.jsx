@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useFrappeCreateDoc } from "frappe-react-sdk";
 import { Modal } from "../../components/ui/Modal";
 import { useToast } from "../../components/ui/Toast";
+import { serverError } from "../../utils/serverError";
 
 export function NewProjectModal({ onClose, onProjectCreated }) {
     const { createDoc, isLoading } = useFrappeCreateDoc();
@@ -25,13 +26,11 @@ export function NewProjectModal({ onClose, onProjectCreated }) {
             onClose();
         } catch (err) {
             console.error("Error creating project:", err);
-            let msg = err.message || "Unknown error";
-            try {
-                if (err.response?._server_messages) {
-                    const messages = JSON.parse(err.response._server_messages);
-                    msg = messages.map(m => JSON.parse(m).message).join("\n");
-                }
-            } catch (e) {}
+            // Project names are unique, and a completed project with the name may be hidden.
+            const duplicate = `${err?.exc_type} ${err?.exception}`.includes("UniqueValidationError");
+            const msg = duplicate
+                ? `A project called "${formData.project_name}" already exists. It may be completed or cancelled, which hides it from the list.`
+                : serverError(err);
             toast.error(msg, { title: "Couldn't create project" });
         }
     };
