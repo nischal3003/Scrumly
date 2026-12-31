@@ -130,6 +130,7 @@ permission_query_conditions = {
 	"Sprint": "scrum_master.permissions.sprint_query",
 	"Scrum Board": "scrum_master.permissions.scrum_board_query",
 	"Task": "scrum_master.permissions.task_query",
+	"Scrum Time Log": "scrum_master.permissions.time_log_query",
 }
 
 has_permission = {
@@ -137,6 +138,7 @@ has_permission = {
 	"Sprint": "scrum_master.permissions.sprint_has_permission",
 	"Scrum Board": "scrum_master.permissions.scrum_board_has_permission",
 	"Task": "scrum_master.permissions.task_has_permission",
+	"Scrum Time Log": "scrum_master.permissions.time_log_has_permission",
 }
 
 # DocType Class
@@ -156,8 +158,13 @@ doc_events = {
 			"scrum_master.task_rules.fill_open_date",
 			"scrum_master.task_rules.sync_task_status",
 		],
-		"validate": "scrum_master.task_rules.validate_sprint_project",
+		"validate": [
+			"scrum_master.permissions.check_project_membership",
+			"scrum_master.task_rules.validate_sprint_project",
+		],
 		"on_trash": "scrum_master.apis.timesheet.unlink_task",},
+	"Sprint": {"validate": "scrum_master.permissions.check_project_membership"},
+	"Scrum Board": {"validate": "scrum_master.permissions.check_project_membership"},
 }
 
 # doc_events = {

@@ -386,7 +386,7 @@ export default function ScrumBoard() {
     return (
         <div className="flex h-screen bg-slate-50 overflow-hidden font-sans">
             <div className="w-[76px] bg-[#0b0f24] flex flex-col items-center py-5 gap-6 z-50 shrink-0 border-r border-[#161b3a]">
-                <Tooltip text={viewMode === "mywork" ? "Projects are hidden on this screen" : sidebarCollapsed ? "Show projects" : "Hide projects"} position="right">
+                <Tooltip text={sidebarCollapsed ? "Show projects" : "Hide projects"} position="right">
                     <div
                         onClick={() => setSidebarCollapsed(v => !v)}
                         role="button"
@@ -426,7 +426,7 @@ export default function ScrumBoard() {
                 </div>
             </div>
 
-            <div className={`${sidebarCollapsed || viewMode === 'mywork' ? 'w-0 opacity-0 pointer-events-none border-r-0' : 'w-72 opacity-100 border-r'} bg-gradient-to-b from-[#0b0f24] via-[#101533] to-[#0a0e22] flex flex-col border-[#1a2147]/70 shrink-0 overflow-hidden transition-[width,opacity] duration-300 ease-out`}>
+            <div className={`${sidebarCollapsed ? 'w-0 opacity-0 pointer-events-none border-r-0' : 'w-72 opacity-100 border-r'} bg-gradient-to-b from-[#0b0f24] via-[#101533] to-[#0a0e22] flex flex-col border-[#1a2147]/70 shrink-0 overflow-hidden transition-[width,opacity] duration-300 ease-out`}>
                 <div className="px-5 pt-6 pb-4 flex items-center justify-between shrink-0">
                     <div>
                         <h2 className="font-display text-base font-semibold text-white tracking-tight leading-none m-0">Projects</h2>
@@ -640,8 +640,8 @@ export default function ScrumBoard() {
                         {(viewMode === "backlog" || viewMode === "sprints" || viewMode === "all") && (
                             <SprintsList selectedProject={selectedProject} tasks={sprintListTasks} sprints={frappeSprints} onReloadSprints={reloadSprints} onReloadTasks={() => reloadTasks()} onNewSprint={() => setIsNewSprintOpen(true)} onNewTask={handleNewTask} onStart={handleStartSprint} onComplete={handleCompleteSprint} onDeleteSprint={handleDeleteSprint} viewMode={viewMode} setViewMode={setViewMode} onSelectTask={handleOpenTask} />
                         )}
-                        {viewMode === "mywork" && <MyWork canCreate={can.task.create} onOpenTask={handleOpenTask} onChanged={reloadTasks} />}
-                        {viewMode === "timesheet" && <Timesheet onOpenTask={handleOpenTask} onAddTime={() => setViewMode("mywork")} />}
+                        {viewMode === "mywork" && <MyWork projectId={selectedProject} onProjectChange={setSelectedProject} canCreate={can.task.create} onOpenTask={handleOpenTask} onChanged={reloadTasks} />}
+                        {viewMode === "timesheet" && <Timesheet projects={frappeProjects} projectId={selectedProject} onProjectChange={setSelectedProject} onOpenTask={handleOpenTask} onAddTime={() => setViewMode("mywork")} />}
                         {viewMode === "board" && (
                             <div className="flex-1 flex flex-col h-full min-h-0">
                                 <div className="flex items-center justify-between px-6 pt-4 pb-2 bg-[#f1f5f9] shrink-0">

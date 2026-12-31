@@ -5,17 +5,14 @@ import { ConfirmModal } from "../../components/ui/ConfirmModal";
 import { serverError } from "../../utils/serverError";
 import { localDate } from "../../utils/localDate";
 import { formatHours } from "../../utils/hours";
+import { CHEVRON } from "../../utils/chevron";
+import { ProjectFilter } from "./ProjectFilter";
 
 const CARD = "bg-white rounded-2xl border border-slate-200 p-6";
 const HEADING = "m-0 text-base font-semibold text-slate-800";
 const INPUT = "block w-full min-w-0 m-0 px-3 text-sm font-normal text-slate-800 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-indigo-200";
 const FIELD = `${INPUT} h-11`;
 const SELECT = `${FIELD} appearance-none pr-10 cursor-pointer`;
-const CHEVRON = {
-    backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23475569' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 4l4 4 4-4'/%3E%3C/svg%3E\")",
-    backgroundRepeat: "no-repeat",
-    backgroundPosition: "right 14px center",
-};
 const LABEL = "flex flex-col gap-1.5 min-w-0 text-sm font-semibold text-slate-600";
 const PRIMARY = "h-11 px-5 shrink-0 bg-indigo-600 hover:bg-indigo-700 text-white border-none rounded-xl text-sm font-semibold cursor-pointer disabled:opacity-50";
 const PLAIN = "h-11 px-4 shrink-0 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer";
@@ -51,7 +48,7 @@ function TaskRow({ task, onLog, onOpen, onComplete }) {
     );
 }
 
-export function MyWork({ canCreate, onOpenTask, onChanged }) {
+export function MyWork({ projectId, onProjectChange, canCreate, onOpenTask, onChanged }) {
     const toast = useToast();
     const formRef = useRef(null);
     const { data, error, mutate } = useFrappeGetCall("scrum_master.apis.mywork.get_my_work");
@@ -87,8 +84,12 @@ export function MyWork({ canCreate, onOpenTask, onChanged }) {
     }
     if (!work) return <div className="p-8 text-sm text-slate-500">Loading...</div>;
 
-    const chosenProject = project || (work.projects.length === 1 ? work.projects[0].name : "");
-    const entries = work.today_logs || [];
+    const inFilter = (row) => projectId === "all" || row.project === projectId;
+    const picked = work.projects.some(p => p.name === projectId) ? projectId : "";
+    const chosenProject = project || picked || (work.projects.length === 1 ? work.projects[0].name : "");
+    const tasks = work.tasks.filter(inFilter);
+    const entries = (work.today_logs || []).filter(inFilter);
+    const hoursToday = entries.reduce((total, log) => total + log.hours, 0);
 
     const refresh = () => {
         mutate();
@@ -113,6 +114,14 @@ export function MyWork({ canCreate, onOpenTask, onChanged }) {
         try {
             const res = await addTask({ project: chosenProject, subject, date, hours: Number(hours) || 0, description: note, details, assignee });
             if (res?._server_messages) toast.warn(serverError(res));
+            // Say where it went: it may not be in the list above.
+            if (assignee && assignee !== work.user) {
+                const person = (assignable?.message || []).find(u => u.name === assignee);
+                toast.success(`It is in ${person?.full_name || assignee}'s list, not yours.`, { title: "Task saved" });
+            } else {
+                if (projectId !== "all" && chosenProject !== projectId) onProjectChange(chosenProject);
+                toast.success("It is in your assigned tasks.", { title: "Task saved" });
+            }
             setSubject("");
             setDetails("");
             setAssignee("");
@@ -145,15 +154,16 @@ export function MyWork({ canCreate, onOpenTask, onChanged }) {
                         <p className="m-0 mt-1 text-sm text-slate-600">Enter your hours against your tasks. This is how you fill your timesheet.</p>
                     </div>
                     <div className="bg-white border border-slate-200 rounded-xl px-5 py-2 text-right">
-                        <div className="text-lg font-semibold text-slate-800 tabular-nums">{formatHours(work.hours_today)}</div>
+                        <div className="text-lg font-semibold text-slate-800 tabular-nums">{formatHours(hoursToday)}</div>
                         <div className="text-xs text-slate-500">logged today</div>
                     </div>
                 </div>
 
                 <div className={CARD}>
                     <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
-                        <h3 className={HEADING}>My assigned tasks ({work.tasks.length})</h3>
+                        <h3 className={HEADING}>My assigned tasks ({tasks.length})</h3>
                         <div className="flex items-center gap-3 flex-wrap">
+                            <ProjectFilter value={projectId} onChange={(id) => { setProject(""); onProjectChange(id); }} projects={work.projects} className={`${FIELD} !w-48 cursor-pointer`} />
                             <label className="flex items-center gap-2 text-sm font-semibold text-slate-600">
                                 Date
                                 <input type="date" required value={date} max={localDate()} onChange={e => setDate(e.target.value)} className={`${FIELD} !w-44`} />
@@ -161,8 +171,8 @@ export function MyWork({ canCreate, onOpenTask, onChanged }) {
                             {canCreate && <button type="button" onClick={() => setAdding(v => !v)} className={PLAIN}>{adding ? "Close" : "+ New task"}</button>}
                         </div>
                     </div>
-                    {work.tasks.map(t => <TaskRow key={t.name} task={t} onLog={logFor} onOpen={onOpenTask} onComplete={setFinishing} />)}
-                    {work.tasks.length === 0 && <div className="border-t border-slate-100 text-sm text-slate-500 text-center py-6">No tasks are assigned to you.</div>}
+                    {tasks.map(t => <TaskRow key={t.name} task={t} onLog={logFor} onOpen={onOpenTask} onComplete={setFinishing} />)}
+                    {tasks.length === 0 && <div className="border-t border-slate-100 text-sm text-slate-500 text-center py-6">{projectId === "all" ? "No tasks are assigned to you." : "No tasks are assigned to you in this project."}</div>}
                 </div>
 
                 {canCreate && adding && (

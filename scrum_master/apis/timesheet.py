@@ -11,7 +11,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, cint, flt, get_datetime, getdate, now_datetime, today
 
-from scrum_master.permissions import _is_admin, _user_in_project, is_time_manager
+from scrum_master.permissions import _is_admin, _user_in_project, is_time_manager, visible_projects
 
 LOG = "Scrum Time Log"
 TIMER_KEY = "scrum_timer"
@@ -174,13 +174,16 @@ def _can_approve(log):
 
 @frappe.whitelist()
 def get_week(date=None):
-	"""One week of entries. Managers and Viewers see everyone, others only their own."""
+	"""One week of entries. Managers and Viewers see everyone on their projects, others their own."""
 	start = _week_start(date or today())
 	filters = {"date": ["between", [start, add_days(start, 6)]]}
 	everyone = is_time_manager() or "Scrum Viewer" in frappe.get_roles()
 	if not everyone:
 		filters["user"] = frappe.session.user
 	logs = _logs(filters)
+	visible = visible_projects()
+	if everyone and visible is not None:
+		logs = [row for row in logs if row.user == frappe.session.user or row.project in visible]
 	projects = {row.project for row in logs if row.project}
 	names = dict(
 		frappe.get_all(
