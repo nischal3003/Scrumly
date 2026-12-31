@@ -1,6 +1,8 @@
 import frappe
 from frappe import _
 
+from scrum_master.permissions import visible_projects
+
 
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
@@ -18,6 +20,9 @@ def execute(filters=None):
 		order_by="project asc, date asc, user asc",
 		limit_page_length=0,
 	)
+	visible = visible_projects()
+	if visible is not None:
+		rows = [r for r in rows if r.user == frappe.session.user or r.project in visible]
 
 	# Live names, looked up once each instead of per row.
 	def lookup(doctype, names, field):

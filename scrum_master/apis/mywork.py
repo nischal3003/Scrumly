@@ -66,7 +66,7 @@ def get_my_work():
 	today_logs = frappe.get_all(
 		timesheet.LOG,
 		filters={"user": user, "date": today()},
-		fields=["name", "task_subject", "hours", "description"],
+		fields=["name", "project", "task_subject", "hours", "description"],
 		order_by="creation desc",
 		limit_page_length=0,
 	)
@@ -95,6 +95,8 @@ def add_task(project, subject, date=None, hours=None, description=None, details=
 		frappe.throw(_("Enter the task."))
 	if not project:
 		frappe.throw(_("Choose a project."))
+	if not frappe.has_permission("Project", "read", doc=project):
+		frappe.throw(_("You are not a user of this project."), frappe.PermissionError)
 	assignee = assignee or frappe.session.user
 	if assignee != frappe.session.user and assignee not in [u.name for u in get_assignable_users()]:
 		frappe.throw(_("This person cannot be given tasks."))

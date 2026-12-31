@@ -52,6 +52,8 @@ class ScrumTimeLog(Document):
 			task = frappe.db.get_value("Task", self.task, ["subject", "project"], as_dict=True)
 			# Checked when the entry is made or repointed. Moving a task later keeps old entries as booked.
 			if self.is_new() or self.has_value_changed("task") or self.has_value_changed("project"):
+				if not self.flags.ignore_permissions and not frappe.has_permission("Task", "read", doc=self.task):
+					frappe.throw(_("Not permitted to log time on this Task"), frappe.PermissionError)
 				if not task.project:
 					frappe.throw(_("Task {0} has no project, so time cannot be booked against it.").format(self.task))
 				if self.project and self.project != task.project:

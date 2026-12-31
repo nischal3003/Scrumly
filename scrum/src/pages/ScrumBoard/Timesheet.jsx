@@ -5,6 +5,8 @@ import { serverError } from "../../utils/serverError";
 import { localDate } from "../../utils/localDate";
 import { formatDay, formatHours, parseDay } from "../../utils/hours";
 import { useTimer } from "../../utils/useTimer";
+import { ProjectFilter } from "./ProjectFilter";
+import { CHEVRON } from "../../utils/chevron";
 
 const API = "scrum_master.apis.timesheet.";
 const CARD = "bg-white rounded-2xl border border-slate-200 p-5";
@@ -21,7 +23,7 @@ const sum = (logs) => logs.reduce((total, log) => total + log.hours, 0);
 const taskLabel = (log) => log.subject || log.task || "No task";
 const personName = (log) => log.user_name || log.user;
 
-export function Timesheet({ onOpenTask, onAddTime }) {
+export function Timesheet({ projects = [], projectId, onProjectChange, onOpenTask, onAddTime }) {
     const toast = useToast();
     const { timer } = useTimer();
     const [date, setDate] = useState(localDate());
@@ -36,7 +38,8 @@ export function Timesheet({ onOpenTask, onAddTime }) {
     React.useEffect(() => { mutate(); reloadPending(); }, [timer?.task]);
 
     const week = data?.message;
-    const pending = pendingData?.message || [];
+    const inProject = (row) => projectId === "all" || row.project === projectId;
+    const pending = (pendingData?.message || []).filter(inProject);
 
     const act = async (action, title) => {
         try {
@@ -61,10 +64,11 @@ export function Timesheet({ onOpenTask, onAddTime }) {
     if (!week) return <div className="p-8 text-sm text-slate-500">Loading...</div>;
 
     const weekEnd = addDays(week.week_start, 6);
-    const people = [...new Map(week.logs.map(log => [log.user, personName(log)]))].sort((a, b) => a[1].localeCompare(b[1]));
+    const weekLogs = week.logs.filter(inProject);
+    const people = [...new Map(weekLogs.map(log => [log.user, personName(log)]))].sort((a, b) => a[1].localeCompare(b[1]));
     // A person with no entries in another week falls back to everyone.
     const chosen = people.some(([user]) => user === person) ? person : "";
-    const logs = chosen ? week.logs.filter(log => log.user === chosen) : week.logs;
+    const logs = chosen ? weekLogs.filter(log => log.user === chosen) : weekLogs;
 
     return (
         <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-5">
@@ -76,9 +80,10 @@ export function Timesheet({ onOpenTask, onAddTime }) {
                         The hours logged this week. <button onClick={onAddTime} className="bg-transparent border-none p-0 font-semibold text-indigo-600 cursor-pointer">Add a task or time</button>
                     </div>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex gap-2 flex-wrap">
+                    <ProjectFilter value={projectId} onChange={onProjectChange} projects={projects} className={NAV} />
                     {people.length > 1 && (
-                        <select value={chosen} onChange={e => setPerson(e.target.value)} className={NAV} aria-label="Person">
+                        <select value={chosen} onChange={e => setPerson(e.target.value)} className={`${NAV} appearance-none pr-10`} style={CHEVRON} aria-label="Person">
                             <option value="">Everyone</option>
                             {people.map(([user, name]) => <option key={user} value={user}>{name}</option>)}
                         </select>
