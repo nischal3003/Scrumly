@@ -2,14 +2,13 @@
 
 import frappe
 from frappe import _
-from frappe.utils import cint, flt, today
+from frappe.utils import flt, today
 
 from scrum_master.apis import timesheet
 from scrum_master.apis.api import get_assignable_users
 from scrum_master.permissions import app_projects, is_time_manager
 
 CLOSED = ("Completed", "Cancelled", "Template")
-UPLOAD_FIELD = "files_or_code_been_uploaded_on_teams_or_github"
 
 
 def assigned_tasks(user, open_task, fields):
@@ -80,7 +79,6 @@ def get_my_work():
 		"projects": projects,
 		"hours_today": sum(flt(log.hours) for log in today_logs),
 		"today_logs": today_logs,
-		"needs_upload_tick": frappe.get_meta("Task").has_field(UPLOAD_FIELD),
 		"is_manager": is_time_manager(),
 	}
 
@@ -117,11 +115,7 @@ def add_task(project, subject, date=None, hours=None, description=None, details=
 
 
 @frappe.whitelist(methods=["POST"])
-def complete_task(task, uploaded=0):
+def complete_task(task):
 	doc = frappe.get_doc("Task", task)
-	if doc.meta.has_field(UPLOAD_FIELD):
-		if not cint(uploaded):
-			frappe.throw(_("Upload the files or code to Teams or GitHub first."))
-		doc.set(UPLOAD_FIELD, 1)
 	doc.status = "Completed"
 	doc.save()
