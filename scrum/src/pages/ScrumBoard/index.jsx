@@ -407,7 +407,7 @@ export default function ScrumBoard() {
                 <div className="w-8 h-px bg-slate-800" />
 
                 <div className="flex flex-col gap-3">
-                    <SidebarIcon active={viewMode === 'mywork'} onClick={() => setViewMode('mywork')} icon={<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>} tooltip="My Work" />
+                    <SidebarIcon active={viewMode === 'mywork'} onClick={() => setViewMode('mywork')} icon={<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>} tooltip="My Tasks & Timesheet" />
                     {!simple && <>
                     <SidebarIcon active={viewMode === 'dashboard'} onClick={() => setViewMode('dashboard')} icon={<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>} tooltip="Dashboard" />
                     <SidebarIcon active={viewMode === 'board'} onClick={() => setViewMode('board')} icon={<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>} tooltip="Board" />
@@ -591,7 +591,7 @@ export default function ScrumBoard() {
             <div className="flex-1 flex flex-col min-w-0 h-full">
                 <div className="h-14 bg-white border-b border-slate-200 flex items-center px-4 lg:px-8 gap-4 justify-between shrink-0">
                     <div className="flex h-full gap-4 xl:gap-8 min-w-0 overflow-x-auto no-scrollbar">
-                        {[["mywork", "My Work"], ...(simple ? [] : [["dashboard", "Dashboard"], ["backlog", "Backlog"], ["sprints", "Sprints"], ["board", "Board"]]), ["timesheet", "Timesheet"]].map(([v, label]) => (
+                        {[["mywork", "My Tasks & Timesheet"], ...(simple ? [] : [["dashboard", "Dashboard"], ["backlog", "Backlog"], ["sprints", "Sprints"], ["board", "Board"]]), ["timesheet", "Timesheet"]].map(([v, label]) => (
                             <button key={v} onClick={() => setViewMode(v)} className={`relative h-full shrink-0 whitespace-nowrap px-1 text-xs font-black uppercase tracking-widest font-display transition-all ${viewMode === v ? 'text-indigo-600' : 'text-slate-400 hover:text-slate-600'}`}>{label}{viewMode === v && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-600 rounded-t-full shadow-[0_-2px_10px_#6366f1]" />}</button>
                         ))}
                     </div>
@@ -632,7 +632,7 @@ export default function ScrumBoard() {
                     </div>
                 </div>
 
-                <h1 className="sr-only">{{ mywork: "My Work", timesheet: "Timesheet", dashboard: "Dashboard", backlog: "Backlog", sprints: "Sprints", board: "Board", profile: "Profile" }[viewMode] || "Tasks"}</h1>
+                <h1 className="sr-only">{{ mywork: "My Tasks & Timesheet", timesheet: "Timesheet", dashboard: "Dashboard", backlog: "Backlog", sprints: "Sprints", board: "Board", profile: "Profile" }[viewMode] || "Tasks"}</h1>
                 <div className="flex-1 overflow-hidden flex h-full">
                     <div className={`flex-1 flex flex-col overflow-hidden h-full ${selectedTask ? 'w-1/2' : 'w-full'}`}>
                         {viewMode === "dashboard" && <Dashboard tasks={frappeTasks} sprints={frappeSprints} employees={employees} selectedProject={selectedProject} currentUser={currentUser} setViewMode={setViewMode} setSearch={setSearch} />}

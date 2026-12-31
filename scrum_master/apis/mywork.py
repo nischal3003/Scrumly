@@ -12,6 +12,33 @@ CLOSED = ("Completed", "Cancelled", "Template")
 UPLOAD_FIELD = "files_or_code_been_uploaded_on_teams_or_github"
 
 
+def assigned_tasks(user, open_task, fields):
+	"""Every open task that is the user's, however it was given to them."""
+
+	def find(filters, or_filters=None):
+		return frappe.get_list(
+			"Task",
+			filters={**open_task, **filters},
+			or_filters=or_filters,
+			fields=fields,
+			limit_page_length=0,
+		)
+
+	# The Assignee field, and Assign To on the desk form.
+	found = find({}, [["custom_assignee", "=", user], ["_assign", "like", f'%"{user}"%']])
+	# Tasks the user created and did not give to anyone.
+	found += find({"owner": user, "custom_assignee": ["is", "not set"], "_assign": ["is", "not set"]})
+	# The Employee field. Only those the user may also log time on.
+	employees = frappe.get_all("Employee", filters={"user_id": user}, pluck="name")
+	if employees and frappe.get_meta("Task").has_field("employee"):
+		found += [
+			task
+			for task in find({"employee": ["in", employees]})
+			if frappe.has_permission("Task", "write", doc=task.name)
+		]
+	return list({task.name: task for task in found}.values())
+
+
 @frappe.whitelist()
 def get_my_work():
 	user = frappe.session.user
@@ -29,16 +56,7 @@ def get_my_work():
 
 	fields = ["name", "subject", "project", "status", "modified"]
 	open_task = {"status": ["not in", CLOSED]}
-	tasks = frappe.get_list(
-		"Task", filters={**open_task, "custom_assignee": user}, fields=fields, limit_page_length=0
-	)
-	# Tasks the user created and did not give to anyone.
-	tasks += frappe.get_list(
-		"Task",
-		filters={**open_task, "owner": user, "custom_assignee": ["is", "not set"]},
-		fields=fields,
-		limit_page_length=0,
-	)
+	tasks = assigned_tasks(user, open_task, fields)
 	tasks = sorted(
 		(t for t in tasks if t.project not in closed_projects), key=lambda t: t.modified, reverse=True
 	)
