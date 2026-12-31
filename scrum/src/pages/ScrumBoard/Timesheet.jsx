@@ -120,7 +120,7 @@ export function Timesheet({ onOpenTask, onAddTime }) {
                             </tr>
                         ))}
                         {logs.length === 0 ? (
-                            <tr><td colSpan={7} className="text-center text-slate-500 py-8">No time logged this week. Add it on My Work, or from a task's Time tab or timer.</td></tr>
+                            <tr><td colSpan={7} className="text-center text-slate-500 py-8">No time logged this week. Add it on My Tasks & Timesheet, or from a task's Time tab or timer.</td></tr>
                         ) : (
                             <tr className="border-t border-slate-300 font-semibold">
                                 <td className="py-2.5" colSpan={3}>Total</td>
