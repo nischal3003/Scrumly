@@ -11,7 +11,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, cint, flt, get_datetime, getdate, now_datetime, today
 
-from scrum_master.permissions import _is_admin, _user_in_project, is_time_manager, visible_projects
+from scrum_master.permissions import _is_admin, _user_in_project, app_projects, is_time_manager
 
 LOG = "Scrum Time Log"
 TIMER_KEY = "scrum_timer"
@@ -181,7 +181,7 @@ def get_week(date=None):
 	if not everyone:
 		filters["user"] = frappe.session.user
 	logs = _logs(filters)
-	visible = visible_projects()
+	visible = app_projects()
 	if everyone and visible is not None:
 		logs = [row for row in logs if row.user == frappe.session.user or row.project in visible]
 	projects = {row.project for row in logs if row.project}
@@ -202,8 +202,9 @@ def get_week(date=None):
 def get_pending_approvals():
 	"""Draft entries the user may approve, grouped by person, week and project."""
 	groups = {}
+	scope = app_projects()
 	for log in _logs({"status": "Draft"}):
-		if not _can_approve(log):
+		if not _can_approve(log) or (scope is not None and log.project not in scope):
 			continue
 		week = str(_week_start(log.date))
 		key = f"{log.user}|{week}|{log.project or ''}"

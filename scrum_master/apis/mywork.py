@@ -2,14 +2,13 @@
 
 import frappe
 from frappe import _
-from frappe.utils import cint, flt, today
+from frappe.utils import flt, today
 
 from scrum_master.apis import timesheet
 from scrum_master.apis.api import get_assignable_users
-from scrum_master.permissions import is_time_manager
+from scrum_master.permissions import app_projects, is_time_manager
 
 CLOSED = ("Completed", "Cancelled", "Template")
-UPLOAD_FIELD = "files_or_code_been_uploaded_on_teams_or_github"
 
 
 def assigned_tasks(user, open_task, fields):
@@ -50,6 +49,9 @@ def get_my_work():
 		limit_page_length=0,
 	)
 	names = {p.name: p.project_name for p in projects}
+	scope = app_projects()
+	if scope is not None:
+		projects = [p for p in projects if p.name in scope]
 	closed_projects = set(
 		frappe.get_all("Project", filters={"status": ["in", ["Completed", "Cancelled"]]}, pluck="name")
 	)
@@ -77,7 +79,6 @@ def get_my_work():
 		"projects": projects,
 		"hours_today": sum(flt(log.hours) for log in today_logs),
 		"today_logs": today_logs,
-		"needs_upload_tick": frappe.get_meta("Task").has_field(UPLOAD_FIELD),
 		"is_manager": is_time_manager(),
 	}
 
@@ -95,8 +96,6 @@ def add_task(project, subject, date=None, hours=None, description=None, details=
 		frappe.throw(_("Enter the task."))
 	if not project:
 		frappe.throw(_("Choose a project."))
-	if not frappe.has_permission("Project", "read", doc=project):
-		frappe.throw(_("You are not a user of this project."), frappe.PermissionError)
 	assignee = assignee or frappe.session.user
 	if assignee != frappe.session.user and assignee not in [u.name for u in get_assignable_users()]:
 		frappe.throw(_("This person cannot be given tasks."))
@@ -116,11 +115,7 @@ def add_task(project, subject, date=None, hours=None, description=None, details=
 
 
 @frappe.whitelist(methods=["POST"])
-def complete_task(task, uploaded=0):
+def complete_task(task):
 	doc = frappe.get_doc("Task", task)
-	if doc.meta.has_field(UPLOAD_FIELD):
-		if not cint(uploaded):
-			frappe.throw(_("Upload the files or code to Teams or GitHub first."))
-		doc.set(UPLOAD_FIELD, 1)
 	doc.status = "Completed"
 	doc.save()

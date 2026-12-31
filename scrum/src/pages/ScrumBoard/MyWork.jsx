@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useFrappeGetCall, useFrappePostCall } from "frappe-react-sdk";
 import { useToast } from "../../components/ui/Toast";
-import { ConfirmModal } from "../../components/ui/ConfirmModal";
 import { serverError } from "../../utils/serverError";
 import { localDate } from "../../utils/localDate";
 import { formatHours } from "../../utils/hours";
@@ -65,7 +64,8 @@ export function MyWork({ projectId, onProjectChange, canCreate, onOpenTask, onCh
     const [date, setDate] = useState(localDate());
     const [hours, setHours] = useState("");
     const [note, setNote] = useState("");
-    const [finishing, setFinishing] = useState(null);
+    // Completed tasks leave the list at once, without waiting for the server.
+    const [done, setDone] = useState([]);
 
     // The new task form opens below the list, so bring it into view.
     useEffect(() => { if (adding) formRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [adding]);
@@ -87,7 +87,7 @@ export function MyWork({ projectId, onProjectChange, canCreate, onOpenTask, onCh
     const inFilter = (row) => projectId === "all" || row.project === projectId;
     const picked = work.projects.some(p => p.name === projectId) ? projectId : "";
     const chosenProject = project || picked || (work.projects.length === 1 ? work.projects[0].name : "");
-    const tasks = work.tasks.filter(inFilter);
+    const tasks = work.tasks.filter(t => inFilter(t) && !done.includes(t.name));
     const entries = (work.today_logs || []).filter(inFilter);
     const hoursToday = entries.reduce((total, log) => total + log.hours, 0);
 
@@ -135,13 +135,16 @@ export function MyWork({ projectId, onProjectChange, canCreate, onOpenTask, onCh
     };
 
     const finish = async (task) => {
-        setFinishing(null);
+        setDone(names => [...names, task.name]);
         try {
-            await completeTask({ task: task.name, uploaded: work.needs_upload_tick ? 1 : 0 });
-            refresh();
+            await completeTask({ task: task.name });
+            await mutate();
+            onChanged();
         } catch (err) {
             toast.error(serverError(err), { title: "Couldn't mark as completed" });
         }
+        // The list is up to date now, or the task has to come back.
+        setDone(names => names.filter(name => name !== task.name));
     };
 
     // Columns follow the width of this panel, which halves when a task is open.
@@ -171,7 +174,7 @@ export function MyWork({ projectId, onProjectChange, canCreate, onOpenTask, onCh
                             {canCreate && <button type="button" onClick={() => setAdding(v => !v)} className={PLAIN}>{adding ? "Close" : "+ New task"}</button>}
                         </div>
                     </div>
-                    {tasks.map(t => <TaskRow key={t.name} task={t} onLog={logFor} onOpen={onOpenTask} onComplete={setFinishing} />)}
+                    {tasks.map(t => <TaskRow key={t.name} task={t} onLog={logFor} onOpen={onOpenTask} onComplete={finish} />)}
                     {tasks.length === 0 && <div className="border-t border-slate-100 text-sm text-slate-500 text-center py-6">{projectId === "all" ? "No tasks are assigned to you." : "No tasks are assigned to you in this project."}</div>}
                 </div>
 
@@ -226,18 +229,6 @@ export function MyWork({ projectId, onProjectChange, canCreate, onOpenTask, onCh
                     {entries.length === 0 && <div className="border-t border-slate-100 text-sm text-slate-500 text-center py-4">Nothing logged today.</div>}
                 </div>
             </div>
-
-            {finishing && (
-                <ConfirmModal
-                    title="Mark as completed"
-                    message={work.needs_upload_tick
-                        ? `Have you uploaded the files or code for "${finishing.subject}" to Teams or GitHub?`
-                        : `Mark "${finishing.subject}" as completed?`}
-                    confirmText={work.needs_upload_tick ? "Yes, uploaded" : "Completed"}
-                    onConfirm={() => finish(finishing)}
-                    onCancel={() => setFinishing(null)}
-                />
-            )}
         </div>
     );
 }
