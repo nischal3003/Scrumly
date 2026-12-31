@@ -88,11 +88,11 @@ export default function ScrumBoard() {
         localStorage.setItem('scrum_sidebar_collapsed', JSON.stringify(sidebarCollapsed));
     }, [sidebarCollapsed]);
 
-    const { data: allProjects = [], mutate: reloadProjects } = useFrappeGetDocList('Project', { fields: ['name', 'project_name', 'status'], limit: PROJECT_LIMIT });
+    const { data: loadedProjects = [], mutate: reloadProjects } = useFrappeGetDocList('Project', { fields: ['name', 'project_name', 'status'], limit: PROJECT_LIMIT });
     const { data: deletableData, mutate: reloadDeletable } = useFrappeGetCall('scrum_master.apis.api.get_deletable_projects');
     const deletableProjects = deletableData?.message || [];
     const { data: frappeCompanies = [] } = useFrappeGetDocList('Company', { fields: ['name', 'company_name'], limit: 10 });
-    const { data: allSprints = [], mutate: reloadSprints } = useFrappeGetDocList('Sprint', {
+    const { data: loadedSprints = [], mutate: reloadSprints } = useFrappeGetDocList('Sprint', {
         fields: ['name', 'sprint_name', 'status', 'project', 'start_date', 'end_date', 'capacity_points', 'committed_points_snapshot', 'goal'],
         filters: selectedProject !== "all" ? [['project', '=', selectedProject]] : [],
         limit: SPRINT_LIMIT,
@@ -111,16 +111,28 @@ export default function ScrumBoard() {
         return list;
     }, [employeeData, userData, assigneeData]);
 
-    const { data: allTasks = [], mutate: reloadTasks } = useFrappeGetDocList('Task', {
+    const { data: loadedTasks = [], mutate: reloadTasks } = useFrappeGetDocList('Task', {
         fields: ['name', 'subject', 'project', 'status', 'priority', 'task_weight', 'owner', 'modified_by', 'exp_start_date', 'exp_end_date', 'parent_task', 'description', '_user_tags', 'custom_sprint', 'custom_board', 'custom_board_column', 'employee', 'custom_assignee', 'type', 'is_group', 'modified', 'creation'],
         limit: TASK_LIMIT
     });
 
-    const { data: scrumBoards = [], mutate: reloadBoards } = useFrappeGetDocList('Scrum Board', {
+    const { data: loadedBoards = [], mutate: reloadBoards } = useFrappeGetDocList('Scrum Board', {
         fields: ['name', 'board_name', 'project'],
         limit: 200,
         orderBy: { field: 'modified', order: 'desc' }
     });
+    // Only the user's own projects are shown here, even to a System Manager.
+    const { data: scopeData, error: scopeError, mutate: reloadScope } = useFrappeGetCall('scrum_master.apis.api.get_app_projects');
+    const scope = useMemo(() => {
+        // An older server without this method: show what it allows.
+        if (scopeError) return null;
+        if (!scopeData) return new Set();
+        return scopeData.message.projects && new Set(scopeData.message.projects);
+    }, [scopeData, scopeError]);
+    const allProjects = useMemo(() => (loadedProjects || []).filter(p => !scope || scope.has(p.name)), [loadedProjects, scope]);
+    const allSprints = useMemo(() => (loadedSprints || []).filter(s => !scope || !s.project || scope.has(s.project)), [loadedSprints, scope]);
+    const allTasks = useMemo(() => (loadedTasks || []).filter(t => !scope || !t.project || scope.has(t.project) || t.custom_assignee === currentUser), [loadedTasks, scope, currentUser]);
+    const scrumBoards = useMemo(() => (loadedBoards || []).filter(b => !scope || !b.project || scope.has(b.project)), [loadedBoards, scope]);
     // Completed and cancelled projects are not shown, nor are their tasks and sprints.
     const closedProjects = useMemo(() => new Set((allProjects || []).filter(p => ['Completed', 'Cancelled'].includes(p.status)).map(p => p.name)), [allProjects]);
     const frappeProjects = useMemo(() => (allProjects || []).filter(p => !closedProjects.has(p.name)), [allProjects, closedProjects]);
@@ -693,7 +705,7 @@ export default function ScrumBoard() {
             </div>
 
             {confirmConfig && <ConfirmModal {...confirmConfig} />}
-            {isNewProjectOpen && <NewProjectModal onClose={() => setIsNewProjectOpen(false)} onProjectCreated={() => { reloadProjects(); reloadDeletable(); reloadSprints(); }} />}
+            {isNewProjectOpen && <NewProjectModal onClose={() => setIsNewProjectOpen(false)} onProjectCreated={() => { reloadScope(); reloadProjects(); reloadDeletable(); reloadSprints(); }} />}
             {isNewSprintOpen && <NewSprintModal onClose={() => setIsNewSprintOpen(false)} onSprintCreated={reloadSprints} project={selectedProject === "all" ? "" : selectedProject} projects={frappeProjects} />}
             {isNewBoardOpen && (
                 <NewBoardModal

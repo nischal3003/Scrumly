@@ -25,14 +25,28 @@ def _user_in_project(user: str, project: str | None) -> bool:
     )
 
 
-def visible_projects(user: str | None = None) -> set | None:
-    """Projects that list the user, or that they own. None means every project."""
-    user = user or frappe.session.user
-    if _is_admin(user):
-        return None
+def _own_projects(user: str) -> set:
     member = frappe.get_all("Project User", filters={"user": user, "parenttype": "Project"}, pluck="parent")
     owned = frappe.get_all("Project", filters={"owner": user}, pluck="name")
     return set(member) | set(owned)
+
+
+def visible_projects(user: str | None = None) -> set | None:
+    """Projects the user may access. None means every project."""
+    user = user or frappe.session.user
+    return None if _is_admin(user) else _own_projects(user)
+
+
+def app_projects(user: str | None = None) -> set | None:
+    """Projects shown in the Scrum screens. None means every project.
+
+    Stricter than access: a System Manager keeps full access on the desk, but the
+    Scrum screens show them only their own projects.
+    """
+    user = user or frappe.session.user
+    if user == "Administrator" or "Projects Manager" in frappe.get_roles(user):
+        return None
+    return _own_projects(user)
 
 
 def check_project_membership(doc, method=None):

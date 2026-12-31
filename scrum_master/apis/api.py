@@ -1,6 +1,7 @@
 import frappe
 
 from scrum_master.apis.timesheet import unlink_project
+from scrum_master.permissions import app_projects
 
 
 @frappe.whitelist()
@@ -295,7 +296,12 @@ def add_comment(task, content):
 @frappe.whitelist()
 def get_task_versions(limit=40):
     """Change history, limited to Tasks the user can see."""
-    tasks = frappe.get_list("Task", pluck="name", limit_page_length=0)
+    scope = app_projects()
+    tasks = [
+        t.name
+        for t in frappe.get_list("Task", fields=["name", "project"], limit_page_length=0)
+        if scope is None or not t.project or t.project in scope
+    ]
     if not tasks:
         return []
     return frappe.get_all(
@@ -305,6 +311,13 @@ def get_task_versions(limit=40):
         order_by="creation desc",
         limit_page_length=min(frappe.utils.cint(limit) or 40, 200),
     )
+
+
+@frappe.whitelist()
+def get_app_projects():
+    """Projects the Scrum screens should show. A null list means every project."""
+    scope = app_projects()
+    return {"projects": None if scope is None else sorted(scope)}
 
 
 @frappe.whitelist()

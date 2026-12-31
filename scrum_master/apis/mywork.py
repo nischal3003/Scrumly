@@ -6,7 +6,7 @@ from frappe.utils import cint, flt, today
 
 from scrum_master.apis import timesheet
 from scrum_master.apis.api import get_assignable_users
-from scrum_master.permissions import is_time_manager
+from scrum_master.permissions import app_projects, is_time_manager
 
 CLOSED = ("Completed", "Cancelled", "Template")
 UPLOAD_FIELD = "files_or_code_been_uploaded_on_teams_or_github"
@@ -50,6 +50,9 @@ def get_my_work():
 		limit_page_length=0,
 	)
 	names = {p.name: p.project_name for p in projects}
+	scope = app_projects()
+	if scope is not None:
+		projects = [p for p in projects if p.name in scope]
 	closed_projects = set(
 		frappe.get_all("Project", filters={"status": ["in", ["Completed", "Cancelled"]]}, pluck="name")
 	)
@@ -95,8 +98,6 @@ def add_task(project, subject, date=None, hours=None, description=None, details=
 		frappe.throw(_("Enter the task."))
 	if not project:
 		frappe.throw(_("Choose a project."))
-	if not frappe.has_permission("Project", "read", doc=project):
-		frappe.throw(_("You are not a user of this project."), frappe.PermissionError)
 	assignee = assignee or frappe.session.user
 	if assignee != frappe.session.user and assignee not in [u.name for u in get_assignable_users()]:
 		frappe.throw(_("This person cannot be given tasks."))
